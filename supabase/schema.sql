@@ -20,6 +20,7 @@ create table if not exists public.samples (
   code text not null,
   name text,
   category text,
+  winery text,
   variety text,
   vintage text,
   notes text,
@@ -30,6 +31,7 @@ create table if not exists public.samples (
 );
 
 alter table public.samples add column if not exists category text;
+alter table public.samples add column if not exists winery text;
 
 -- Puntuaciones por muestra (una ficha por catador/sesión)
 create table if not exists public.scores (

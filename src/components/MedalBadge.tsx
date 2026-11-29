@@ -46,11 +46,24 @@ const STYLES: Record<
 export function MedalBadge({
   medal,
   compact = false,
+  inline = false,
 }: {
   medal: Medal
   compact?: boolean
+  inline?: boolean
 }) {
   const s = STYLES[medal]
+  if (inline) {
+    return (
+      <div
+        className={`shrink-0 flex items-center justify-center size-10 rounded-full border-2 text-base ${s.ring} ${s.fill}`}
+        title={medalLabel(medal)}
+        aria-label={medalLabel(medal)}
+      >
+        <span className={s.text}>{s.icon}</span>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col items-center gap-1.5 shrink-0">
       <div

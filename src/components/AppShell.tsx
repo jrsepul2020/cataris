@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ClipboardList, LayoutDashboard, PlusCircle, Settings } from 'lucide-react'
+import { ClipboardList, LayoutDashboard, PlusCircle, Settings, Wine } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 
 const NAV = [
@@ -34,18 +34,25 @@ export function AppShell() {
       >
         {/* Sidebar: oculto en ficha para maximizar espacio */}
         {!isFicha && (
-          <aside className="hidden lg:flex lg:w-60 xl:w-64 shrink-0 flex-col bg-[#1a432e] text-white h-full">
-            <div className="p-6 pb-4">
-              <p className="text-[10px] tracking-[0.2em] uppercase text-emerald-200/80">
-                Cata profesional
-              </p>
-              <h1 className="mt-1 text-2xl font-extrabold tracking-tight">CATARIS</h1>
-              {demoMode && (
-                <span className="mt-3 inline-block rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-medium text-emerald-100">
-                  Modo demo
-                </span>
-              )}
+          <aside className="hidden lg:flex lg:w-60 xl:w-64 shrink-0 flex-col bg-[#fbfaf7] border-r border-stone-200/80 h-full">
+            <div className="p-6 pb-6 flex items-center gap-3">
+              <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#8e2440] to-[#5c1528] text-white shadow-md shadow-[#5c1528]/30">
+                <Wine className="size-5" />
+              </span>
+              <div>
+                <h1 className="text-xl font-black tracking-tight text-[#1a432e] leading-none">
+                  CATARIS
+                </h1>
+                <p className="mt-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-stone-400">
+                  Cata profesional
+                </p>
+              </div>
             </div>
+            {demoMode && (
+              <span className="mx-6 -mt-2 mb-4 self-start rounded-full bg-[#fff1dc] px-2.5 py-0.5 text-[10px] font-semibold text-[#8a5410]">
+                Modo demo
+              </span>
+            )}
             <nav className="flex-1 px-3 space-y-1">
               {NAV.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
@@ -53,10 +60,10 @@ export function AppShell() {
                   to={to}
                   end={end}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
                       isActive
-                        ? 'bg-white text-[#1a432e]'
-                        : 'text-emerald-50/80 hover:bg-white/10'
+                        ? 'bg-[#1a432e] text-white shadow-md shadow-[#1a432e]/20'
+                        : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
                     }`
                   }
                 >
@@ -71,7 +78,7 @@ export function AppShell() {
                 </NavLink>
               ))}
             </nav>
-            <p className="p-4 text-[11px] text-emerald-200/50 leading-relaxed">
+            <p className="p-6 text-[11px] text-stone-400 leading-relaxed">
               PWA · Android · iOS · escritorio
             </p>
           </aside>

@@ -42,6 +42,7 @@ export interface Sample {
   name?: string | null
   /** Categoría del vino (ej. Vinos Tranquilos) */
   category?: string | null
+  winery?: string | null
   variety?: string | null
   vintage?: string | null
   notes?: string | null

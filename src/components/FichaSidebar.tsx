@@ -1,203 +1,115 @@
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
-} from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
+import { SaveScoreButton } from './SaveScoreButton'
 import type { Medal, MedalThresholds, Sample, ScoreMap } from '../types'
-import {
-  TOTAL_CRITERIA,
-  calcCompleted,
-  calcTotal,
-  getMedal,
-  medalLabel,
-} from '../data/criteria'
+import { TOTAL_CRITERIA, calcCompleted, calcTotal, getMedal } from '../data/criteria'
 import { MedalBadge } from './MedalBadge'
+import { NotesPanel } from './NotesPanel'
+import { TOTAL_SCORE_COLOR } from '../data/tones'
 
 export function FichaSidebar({
   sample,
   scores,
+  notes,
   thresholds,
   showMedal,
   index,
   totalSamples,
   saving,
   saved,
-  canPrev,
-  canNext,
-  onPrev,
-  onNext,
+  pending,
   onSave,
   onReset,
+  onSaveNotes,
 }: {
   sample: Sample
   scores: ScoreMap
+  notes: string
   thresholds: MedalThresholds
   showMedal: boolean
   index: number
   totalSamples: number
   saving: boolean
   saved: boolean
-  canPrev: boolean
-  canNext: boolean
-  onPrev: () => void
-  onNext: () => void
+  pending: boolean
   onSave: () => void
   onReset: () => void
+  onSaveNotes: (notes: string) => Promise<void>
 }) {
   const total = calcTotal(scores)
   const done = calcCompleted(scores)
   const complete = done === TOTAL_CRITERIA
   const medal: Medal = getMedal(total, complete, thresholds)
+  const pct = Math.round((done / TOTAL_CRITERIA) * 100)
 
   return (
-    <aside className="h-full min-h-0 flex flex-col gap-3 p-3 xl:p-4 bg-white border border-stone-200/80 rounded-2xl shadow-sm overflow-hidden">
-      {/* Navegación muestra */}
-      <div className="flex items-center gap-1 shrink-0">
-        <button
-          type="button"
-          disabled={!canPrev}
-          onClick={onPrev}
-          className="size-10 grid place-items-center rounded-xl bg-stone-50 text-stone-600 disabled:opacity-25 hover:bg-stone-100"
-          aria-label="Muestra anterior"
-        >
-          <ChevronLeft className="size-5" />
-        </button>
-        <div className="flex-1 text-center min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400">
-            Número de muestra
-          </p>
-          <p className="text-2xl xl:text-3xl font-extrabold text-[#1a432e] tabular-nums leading-none">
-            {sample.code}
-          </p>
-          <p className="text-[11px] text-stone-400 tabular-nums mt-0.5">
-            {index + 1} / {totalSamples}
-          </p>
+    <aside className="h-full min-h-0 flex flex-col gap-3 p-4 bg-white border border-stone-200/80 rounded-2xl overflow-hidden">
+      <div className="shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-stone-100 text-stone-500 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums">
+            Muestra {sample.code} · {index + 1}/{totalSamples}
+          </span>
+          {sample.category && (
+            <span className="rounded-full bg-[#e5f6cf] text-[#3d6a14] px-2.5 py-0.5 text-[11px] font-bold">
+              {sample.category}
+            </span>
+          )}
+          {(sample.variety || sample.vintage) && (
+            <span className="rounded-full bg-stone-100 text-stone-600 px-2.5 py-0.5 text-[11px] font-semibold">
+              {[sample.variety, sample.vintage].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </div>
-        <button
-          type="button"
-          disabled={!canNext}
-          onClick={onNext}
-          className="size-10 grid place-items-center rounded-xl bg-stone-50 text-stone-600 disabled:opacity-25 hover:bg-stone-100"
-          aria-label="Muestra siguiente"
-        >
-          <ChevronRight className="size-5" />
-        </button>
       </div>
 
-      {/* Datos del vino */}
-      <div className="shrink-0 rounded-xl bg-[#f3f4f2] px-3 py-2.5 space-y-1.5">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-400">
-            Categoría
-          </p>
-          <p className="text-sm font-bold text-stone-800 truncate">
-            {sample.category?.trim() || 'Sin categoría'}
-          </p>
-        </div>
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-400">
-            Nombre
-          </p>
-          <p className="text-sm font-bold text-stone-800 truncate">
-            {sample.name?.trim() || `Muestra ${sample.code}`}
-          </p>
-        </div>
-        {(sample.variety || sample.vintage) && (
-          <p className="text-xs text-stone-500 truncate">
-            {[sample.variety, sample.vintage].filter(Boolean).join(' · ')}
-          </p>
-        )}
-      </div>
-
-      {/* Puntuación grande */}
-      <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-400">
-          Puntuación total
-        </p>
-        <p
-          className={`font-extrabold tabular-nums leading-none ${
-            total > 0 ? 'text-rose-600' : 'text-stone-300'
-          }`}
-          style={{ fontSize: 'clamp(3.5rem, 8vh, 5.5rem)' }}
-        >
-          {total}
-        </p>
-
-        {showMedal && (
-          <div className="mt-1 flex flex-col items-center gap-2">
-            <MedalBadge medal={medal} />
-            {complete && (
-              <div className="grid grid-cols-3 gap-1.5 w-full max-w-[220px]">
-                {(
-                  [
-                    ['plata', thresholds.plata],
-                    ['oro', thresholds.oro],
-                    ['gran_oro', thresholds.gran_oro],
-                  ] as const
-                ).map(([key, value]) => (
-                  <div
-                    key={key}
-                    className={`rounded-lg px-1 py-1 text-center border ${
-                      medal === key
-                        ? 'border-[#1a432e] bg-emerald-50'
-                        : 'border-stone-200 bg-stone-50'
-                    }`}
-                  >
-                    <p className="text-[8px] font-bold uppercase text-stone-500 leading-none">
-                      {key === 'gran_oro' ? 'G. oro' : key}
-                    </p>
-                    <p className="text-xs font-extrabold tabular-nums text-stone-800">
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
+      {/* Puntuación */}
+      <div className="shrink-0 rounded-xl bg-stone-50 px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-400">
+              Puntuación total
+            </p>
+            <p
+              className={`font-black tabular-nums leading-none ${
+                total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'
+              }`}
+              style={{ fontSize: 'clamp(3rem, 7vh, 4.75rem)' }}
+            >
+              {total}
+            </p>
           </div>
-        )}
-
-        <p className="text-sm font-semibold text-stone-500 mt-1">
+          {showMedal && <MedalBadge medal={medal} />}
+        </div>
+        <div className="mt-2 h-1.5 rounded-full bg-stone-200 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#1f9d5c] transition-all"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <p className="mt-1 text-xs font-semibold text-stone-500">
           {done} de {TOTAL_CRITERIA} criterios
-          {complete ? ` · ${medalLabel(medal)}` : ''}
         </p>
       </div>
+
+      <NotesPanel sampleId={sample.id} value={notes} onSave={onSaveNotes} />
 
       {/* Acciones */}
-      <div className="shrink-0 space-y-2">
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={saving}
-          className={`w-full rounded-2xl px-4 py-3.5 xl:py-4 text-sm xl:text-base font-extrabold uppercase tracking-wide transition active:scale-[0.99] disabled:opacity-70 ${
-            saved
-              ? 'bg-emerald-600 text-white'
-              : 'bg-[#1a432e] text-white hover:brightness-110'
-          }`}
-        >
-          {saved ? (
-            <span className="inline-flex items-center gap-2 justify-center">
-              <Check className="size-5" /> Guardado
-            </span>
-          ) : saving ? (
-            'Guardando…'
-          ) : (
-            <>
-              Grabar puntuación
-              <span className="block text-[11px] font-semibold normal-case tracking-normal opacity-80 mt-0.5">
-                {complete ? 'Ficha completa' : `Faltan ${TOTAL_CRITERIA - done}`}
-              </span>
-            </>
-          )}
-        </button>
-
+      <div className="shrink-0 flex gap-2">
+        <SaveScoreButton
+          done={done}
+          saving={saving}
+          saved={saved}
+          pending={pending}
+          onSave={onSave}
+          className="flex-1 px-4 py-3.5 text-sm xl:text-base"
+        />
         <button
           type="button"
           onClick={onReset}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-rose-50 text-rose-700 px-3 py-2.5 text-xs font-bold hover:bg-rose-100"
+          className="shrink-0 w-12 grid place-items-center rounded-xl bg-[#ffd9dc] text-[#a8262f] hover:bg-[#ffc9cd]"
+          aria-label="Reiniciar puntuación"
+          title="Reiniciar puntuación"
         >
-          <RotateCcw className="size-3.5" />
-          Reiniciar puntuación
+          <RotateCcw className="size-4.5" />
         </button>
       </div>
     </aside>

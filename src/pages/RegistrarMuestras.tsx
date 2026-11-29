@@ -8,6 +8,7 @@ export function RegistrarMuestras() {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
+  const [winery, setWinery] = useState('')
   const [variety, setVariety] = useState('')
   const [vintage, setVintage] = useState('')
   const [notes, setNotes] = useState('')
@@ -32,6 +33,7 @@ export function RegistrarMuestras() {
         code: trimmed,
         name: name.trim() || `Muestra ${trimmed}`,
         category: category.trim() || null,
+        winery: winery.trim() || null,
         variety: variety.trim() || null,
         vintage: vintage.trim() || null,
         notes: notes.trim() || null,
@@ -39,6 +41,7 @@ export function RegistrarMuestras() {
       setCode('')
       setName('')
       setCategory('')
+      setWinery('')
       setVariety('')
       setVintage('')
       setNotes('')
@@ -109,6 +112,15 @@ export function RegistrarMuestras() {
                 <option value="Rosados" />
               </datalist>
             </Field>
+            <Field label="Bodega / Empresa" htmlFor="winery">
+              <input
+                id="winery"
+                value={winery}
+                onChange={(e) => setWinery(e.target.value)}
+                placeholder="Ej. Bodegas del Condado"
+                className="field"
+              />
+            </Field>
             <Field label="Variedad" htmlFor="variety">
               <input
                 id="variety"
@@ -177,7 +189,7 @@ export function RegistrarMuestras() {
                       ) : null}
                     </p>
                     <p className="text-xs text-stone-500 truncate">
-                      {[s.category, s.variety, s.vintage]
+                      {[s.winery, s.category, s.variety, s.vintage]
                         .filter(Boolean)
                         .join(' · ') || 'Sin categoría'}
                       {scored?.completed

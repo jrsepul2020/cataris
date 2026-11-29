@@ -5,21 +5,27 @@ export function NotesFab({
   hasNotes,
   onOpen,
   className = '',
+  iconOnly = false,
 }: {
   hasNotes: boolean
   onOpen: () => void
   className?: string
+  iconOnly?: boolean
 }) {
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`fixed z-50 right-3 bottom-3 sm:right-5 sm:bottom-5 size-14 rounded-full bg-[#1a432e] text-white shadow-lg shadow-emerald-950/25 grid place-items-center hover:brightness-110 active:scale-95 transition ${className}`}
+      className={`relative inline-flex items-center justify-center gap-2 h-10 rounded-full bg-white text-[#1a432e] text-sm font-bold shadow-lg shadow-black/20 hover:bg-stone-50 active:scale-95 transition ${
+        iconOnly ? 'w-11 rounded-xl' : 'pl-3 pr-4'
+      } ${className}`}
       aria-label="Notas de cata"
+      title="Notas de cata"
     >
-      <StickyNote className="size-6" />
+      <StickyNote className="size-5" />
+      {!iconOnly && 'Notas'}
       {hasNotes && (
-        <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-amber-400 ring-2 ring-[#1a432e]" />
+        <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-[#b09a62] ring-2 ring-white" />
       )}
     </button>
   )

@@ -67,6 +67,29 @@ body {
   touch-action: manipulation;
 }
 
+/* Grabar puntuación listo: latido verde hasta que se pulsa */
+@keyframes save-ready-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(63 212 127 / 0.55);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgb(63 212 127 / 0);
+    filter: brightness(1.08);
+  }
+}
+
+.save-ready {
+  animation: save-ready-pulse 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-ready {
+    animation: none;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 480px) {
   .ficha-screen header {
     padding-top: 0.15rem;

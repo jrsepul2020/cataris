@@ -4,7 +4,7 @@ export const CATEGORIES: CategoryDef[] = [
   {
     id: 'vista',
     label: 'VISTA',
-    accent: '#e67e22',
+    accent: '#b8865b',
     criteria: [
       { id: 'limpidez', label: 'Limpidez', options: [5, 3, 1] },
       { id: 'color', label: 'Color y matices', options: [5, 4, 3, 2, 1] },
@@ -13,7 +13,7 @@ export const CATEGORIES: CategoryDef[] = [
   {
     id: 'olfato',
     label: 'OLFATO',
-    accent: '#8e44ad',
+    accent: '#7d6b8f',
     criteria: [
       { id: 'olfato_pureza', label: 'Pureza', options: [10, 9, 8, 7, 6] },
       {
@@ -31,7 +31,7 @@ export const CATEGORIES: CategoryDef[] = [
   {
     id: 'sabor',
     label: 'SABOR',
-    accent: '#27ae60',
+    accent: '#5f7f68',
     criteria: [
       { id: 'sabor_pureza', label: 'Pureza', options: [10, 9, 8, 7, 6] },
       {
@@ -50,7 +50,7 @@ export const CATEGORIES: CategoryDef[] = [
   {
     id: 'global',
     label: 'GLOBAL',
-    accent: '#c0392b',
+    accent: '#9a5b5b',
     criteria: [
       {
         id: 'equilibrio',
