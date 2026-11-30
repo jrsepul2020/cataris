@@ -23,12 +23,6 @@ const STYLES: Record<
     text: 'text-slate-600',
     icon: '●',
   },
-  bronce: {
-    ring: 'border-orange-400',
-    fill: 'bg-orange-50',
-    text: 'text-orange-700',
-    icon: '●',
-  },
   sin_medalla: {
     ring: 'border-dashed border-stone-300',
     fill: 'bg-stone-50',
@@ -41,6 +35,10 @@ const STYLES: Record<
     text: 'text-emerald-700',
     icon: '☘',
   },
+}
+
+export function medalTextClass(medal: Medal): string {
+  return STYLES[medal].text
 }
 
 export function MedalBadge({

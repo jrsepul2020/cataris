@@ -39,8 +39,8 @@ export function SaveScoreButton({
   const tone = !complete
     ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
     : pending
-      ? 'bg-[#3fd47f] text-[#08391d] hover:bg-[#35c873] save-ready'
-      : 'bg-[#1f9d5c] text-white'
+      ? 'bg-[#15803d] text-white hover:bg-[#166534] save-ready'
+      : 'bg-[#14532d] text-white'
 
   return (
     <button

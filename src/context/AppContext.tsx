@@ -23,9 +23,24 @@ import {
   TOTAL_CRITERIA,
 } from '../data/criteria'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { defaultProfile, defaultSettings, localStore } from '../lib/storage'
+import { applyTheme } from '../data/themes'
+import { defaultProfile, localStore } from '../lib/storage'
 
 const TASTER_KEY = 'cataris'
+
+function randomUniqueCode(samples: Sample[]): string {
+  const taken = new Set(samples.map((s) => s.code).filter(Boolean))
+  for (let digits = 4; ; digits++) {
+    const min = 10 ** (digits - 1)
+    const span = 9 * min
+    if (taken.size < span) {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const code = String(min + Math.floor(Math.random() * span))
+        if (!taken.has(code)) return code
+      }
+    }
+  }
+}
 
 interface AppContextValue {
   ready: boolean
@@ -36,7 +51,8 @@ interface AppContextValue {
   settings: AppSettings
   updateProfile: (patch: Partial<Profile>) => Promise<void>
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>
-  addSample: (data: Omit<Sample, 'id' | 'sort_order'>) => Promise<void>
+  /** Si no se indica código, se asigna uno aleatorio de 4 cifras que no exista */
+  addSample: (data: Omit<Sample, 'id' | 'sort_order'>) => Promise<Sample>
   updateSample: (id: string, patch: Partial<Sample>) => Promise<void>
   deleteSample: (id: string) => Promise<void>
   getScoreForSample: (sampleId: string) => ScoreRecord | undefined
@@ -72,9 +88,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile>(defaultProfile())
   const [samples, setSamples] = useState<Sample[]>([])
   const [scores, setScores] = useState<ScoreRecord[]>([])
-  const [settings, setSettings] = useState<AppSettings>(defaultSettings())
+  const [settings, setSettings] = useState<AppSettings>(() => localStore.getSettings())
 
   const demoMode = !isSupabaseConfigured
+
+  useEffect(() => {
+    applyTheme(settings.theme)
+  }, [settings.theme])
+
+  useEffect(() => {
+    document.title = settings.appName
+  }, [settings.appName])
 
   const loadLocal = useCallback(() => {
     setProfile(localStore.getProfile())
@@ -207,7 +231,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const sample: Sample = {
         id: crypto.randomUUID(),
         sort_order: samples.length + 1,
+        created_at: new Date().toISOString(),
         ...data,
+        code: data.code?.trim() || randomUniqueCode(samples),
       }
       const next = [...samples, sample]
       setSamples(next)
@@ -215,6 +241,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!demoMode && supabase) {
         await supabase.from('samples').insert(sample)
       }
+      return sample
     },
     [demoMode, samples],
   )

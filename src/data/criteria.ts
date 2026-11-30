@@ -100,21 +100,14 @@ export function toneForColumn(col: number): QualityTone {
   return QUALITY_HEADERS[col]?.tone ?? 'bueno'
 }
 
-/** Baremo por defecto (= oficial OIV habitual) */
-export const DEFAULT_THRESHOLDS = {
-  gran_oro: 92,
-  oro: 85,
-  plata: 80,
-  bronce: 75,
-}
-
-/** Baremo oficial OIV / concursos (mismo que default; editable en config) */
+/** Norma OIV para concursos internacionales: Gran Oro ≥92, Oro ≥85, Plata ≥82 (no hay bronce) */
 export const OFFICIAL_THRESHOLDS = {
   gran_oro: 92,
   oro: 85,
-  plata: 80,
-  bronce: 75,
+  plata: 82,
 }
+
+export const DEFAULT_THRESHOLDS = OFFICIAL_THRESHOLDS
 
 export function calcTotal(scores: ScoreMap): number {
   return Object.values(scores).reduce((sum, v) => sum + (v ?? 0), 0)
@@ -137,7 +130,6 @@ export function getMedal(
   if (total >= thresholds.gran_oro) return 'gran_oro'
   if (total >= thresholds.oro) return 'oro'
   if (total >= thresholds.plata) return 'plata'
-  if (total >= thresholds.bronce) return 'bronce'
   return 'sin_medalla'
 }
 
@@ -146,7 +138,6 @@ export function medalLabel(medal: Medal): string {
     gran_oro: 'Gran oro',
     oro: 'Oro',
     plata: 'Plata',
-    bronce: 'Bronce',
     sin_medalla: 'Sin medalla',
     pendiente: 'Medalla pendiente',
   }

@@ -12,6 +12,7 @@ export function FichaSidebar({
   notes,
   thresholds,
   showMedal,
+  showCode,
   index,
   totalSamples,
   saving,
@@ -26,6 +27,7 @@ export function FichaSidebar({
   notes: string
   thresholds: MedalThresholds
   showMedal: boolean
+  showCode: boolean
   index: number
   totalSamples: number
   saving: boolean
@@ -46,7 +48,8 @@ export function FichaSidebar({
       <div className="shrink-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-stone-100 text-stone-500 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums">
-            Muestra {sample.code} · {index + 1}/{totalSamples}
+            {showCode && sample.code ? `Muestra ${sample.code} · ` : ''}
+            {index + 1}/{totalSamples}
           </span>
           {sample.category && (
             <span className="rounded-full bg-[#e5f6cf] text-[#3d6a14] px-2.5 py-0.5 text-[11px] font-bold">

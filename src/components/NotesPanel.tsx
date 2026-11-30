@@ -34,7 +34,7 @@ export function NotesPanel({
   return (
     <section className="flex-1 min-h-0 flex flex-col">
       <div className="shrink-0 flex items-center justify-between gap-2 mb-2">
-        <h2 className="inline-flex items-center gap-2 text-lg xl:text-xl font-black text-[#1a432e]">
+        <h2 className="inline-flex items-center gap-2 text-lg xl:text-xl font-black text-brand">
           <StickyNote className="size-5" />
           Notas de cata
         </h2>

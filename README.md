@@ -28,7 +28,7 @@ Compatible con **móvil, tablet y escritorio** (vertical y horizontal), instalab
 - **Sabor** — Pureza, Intensidad, Estructura, Persistencia (10–6)
 - **Global** — Equilibrio, Valoración general (10–6)
 
-Medallas por defecto: Gran oro ≥92 · Oro ≥85 · Plata ≥80 · Bronce ≥75.
+Medallas según la norma OIV: Gran oro ≥92 · Oro ≥85 · Plata ≥82 (sin bronce).
 
 ## Arranque rápido (modo demo)
 

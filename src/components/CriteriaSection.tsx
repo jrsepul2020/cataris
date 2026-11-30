@@ -15,12 +15,12 @@ export function CriteriaSection({
   return (
     <section className="h-full min-h-0 flex">
       <div
-        className="w-5 shrink-0 flex items-center justify-center"
+        className="w-5 sm:w-9 shrink-0 flex items-center justify-center"
         style={{ backgroundColor: CATEGORY_COLOR[category.id] }}
         aria-hidden
       >
         <span
-          className="text-[9px] font-black tracking-[0.18em] uppercase whitespace-nowrap text-white"
+          className="text-[9px] sm:text-xs font-black tracking-[0.18em] uppercase whitespace-nowrap text-white"
           style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
         >
           {category.label}
@@ -40,13 +40,13 @@ export function CriteriaSection({
               className="flex-1 min-h-0 flex items-stretch border-b border-stone-100 last:border-b-0"
             >
               <span
-                className="w-[5.4rem] shrink-0 self-center pl-1.5 pr-1 text-[11px] font-extrabold text-stone-900 leading-[1.15] line-clamp-2"
+                className="w-[5.4rem] sm:w-40 shrink-0 self-center pl-1.5 sm:pl-4 pr-1 text-[11px] sm:text-base font-extrabold text-stone-900 leading-[1.15] line-clamp-2"
                 title={criterion.label}
               >
                 {criterion.label}
               </span>
 
-              <div className="flex-1 min-w-0 grid grid-cols-5 gap-1 py-[3px] pr-1">
+              <div className="flex-1 min-w-0 grid grid-cols-5 gap-1 sm:gap-2.5 py-[3px] sm:py-1.5 pr-1 sm:pr-3">
                 {cells.map((opt, col) => (
                   <ScoreSquare
                     key={col}

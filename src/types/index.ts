@@ -1,3 +1,5 @@
+import type { ThemeId } from '../data/themes'
+
 export type CriterionId =
   | 'limpidez'
   | 'color'
@@ -17,7 +19,6 @@ export type Medal =
   | 'gran_oro'
   | 'oro'
   | 'plata'
-  | 'bronce'
   | 'sin_medalla'
   | 'pendiente'
 
@@ -38,7 +39,8 @@ export type ScoreMap = Partial<Record<CriterionId, number>>
 
 export interface Sample {
   id: string
-  code: string
+  /** Código / nº de muestra (opcional) */
+  code?: string | null
   name?: string | null
   /** Categoría del vino (ej. Vinos Tranquilos) */
   category?: string | null
@@ -47,6 +49,7 @@ export interface Sample {
   vintage?: string | null
   notes?: string | null
   sort_order: number
+  created_at?: string
 }
 
 export interface ScoreRecord {
@@ -73,11 +76,17 @@ export interface MedalThresholds {
   gran_oro: number
   oro: number
   plata: number
-  bronce: number
 }
 
 export interface AppSettings {
   autoSave: boolean
   showMedal: boolean
+  /** Mostrar el código de muestra en fichas y listados */
+  showCode: boolean
   medalThresholds: MedalThresholds
+  theme: ThemeId
+  appName: string
+  appSubtitle: string
+  /** Logo como data URL (PNG cuadrado reducido); null = icono por defecto */
+  logo: string | null
 }

@@ -1,373 +1,360 @@
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
-  CheckCircle2,
+  Award,
   ChevronRight,
-  CircleDashed,
   ClipboardList,
-  Clock3,
   Grape,
+  ListChecks,
   PlusCircle,
   Settings,
   Wine,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { TOTAL_CRITERIA, calcCompleted, calcTotal } from '../data/criteria'
-import type { Sample } from '../types'
+import { AppLogo } from '../components/AppLogo'
+import { TOTAL_CRITERIA } from '../data/criteria'
+import type { Medal } from '../types'
+import { Card, PageBody, PageHeader } from '../components/PageHeader'
+import { MEDAL_STYLE, MedalChip, ScoreValue, StatusChip } from '../components/Chips'
+import { formatDate, useSampleRows, wineName } from '../lib/useSampleRows'
+import { medalLabel } from '../data/criteria'
 
-type Status = 'done' | 'progress' | 'todo'
+const MEDAL_ORDER: Medal[] = ['gran_oro', 'oro', 'plata', 'sin_medalla']
+
+const todayFmt = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
 
 export function Dashboard() {
-  const { samples, getScoreForSample, demoMode } = useApp()
+  const { settings, demoMode } = useApp()
+  const rows = useSampleRows()
 
-  const rows = samples.map((sample) => {
-    const criteria = getScoreForSample(sample.id)?.criteria ?? {}
-    const done = calcCompleted(criteria)
-    const status: Status =
-      done === TOTAL_CRITERIA ? 'done' : done > 0 ? 'progress' : 'todo'
-    return { sample, done, total: calcTotal(criteria), status }
-  })
-
-  const completed = rows.filter((r) => r.status === 'done').length
-  const pending = rows.length - completed
-  const pct = rows.length === 0 ? 0 : Math.round((completed / rows.length) * 100)
-  const next = rows.find((r) => r.status === 'progress') ?? rows.find((r) => r.status === 'todo')
+  const completed = rows.filter((r) => r.status === 'done')
+  const inProgress = rows.filter((r) => r.status === 'progress')
+  const todo = rows.filter((r) => r.status === 'todo')
+  const pct = rows.length ? Math.round((completed.length / rows.length) * 100) : 0
+  const avg = completed.length
+    ? (completed.reduce((s, r) => s + r.total, 0) / completed.length).toLocaleString('es-ES', {
+        maximumFractionDigits: 1,
+      })
+    : null
+  const best = completed.reduce<number | null>((m, r) => (m == null || r.total > m ? r.total : m), null)
+  const next = inProgress[0] ?? todo[0]
+  const recent = rows
+    .filter((r) => r.tastedAt)
+    .sort((a, b) => (b.tastedAt ?? '').localeCompare(a.tastedAt ?? ''))
+    .slice(0, 5)
+  const today = todayFmt.format(new Date())
 
   return (
-    <div className="min-h-full bg-[#f6f4ef]">
-      {/* —— Cabecera —— */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-[#1f5038] via-[#1a432e] to-[#12301f] text-white">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[#7fe0a4]/10" />
-        <div className="pointer-events-none absolute right-24 -bottom-24 size-56 rounded-full bg-[#c99a3c]/15" />
+    <div className="min-h-full bg-[#f4f3ef]">
+      <PageHeader
+        eyebrow={
+          <span className="flex items-center gap-2 min-w-0">
+            <AppLogo logo={settings.logo} className="size-7 rounded-lg! lg:hidden" />
+            <span className="truncate">{settings.appName}</span>
+          </span>
+        }
+        title="Panel de cata"
+        subtitle={today.charAt(0).toUpperCase() + today.slice(1)}
+        actions={
+          <Link
+            to={next ? `/ficha?muestra=${next.sample.id}` : '/ficha'}
+            className="hidden sm:inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand shadow-lg shadow-black/15 hover:bg-brand-soft transition"
+          >
+            <ClipboardList className="size-4" />
+            {next ? (next.status === 'progress' ? 'Continuar cata' : 'Empezar cata') : 'Abrir ficha'}
+          </Link>
+        }
+      />
 
-        <div className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-8 pb-20 sm:pt-12 sm:pb-24 flex items-end justify-between gap-6">
-          <div className="min-w-0">
-            <p className="lg:hidden inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-[0.18em] uppercase text-[#cdebd8]">
-              <Wine className="size-3.5" /> CATARIS
-            </p>
-            <h1 className="mt-4 lg:mt-0 text-4xl sm:text-5xl font-black tracking-tight">
-              Panel de cata
-            </h1>
-            <p className="mt-2 max-w-md text-[15px] leading-relaxed text-[#cdebd8]/85">
-              Registra las muestras, puntúa cada vino en su ficha y sigue el avance de la sesión.
-            </p>
-          </div>
-
-          <ProgressRing pct={pct} completed={completed} total={rows.length} />
-        </div>
-      </header>
-
-      <div className="relative max-w-6xl mx-auto px-4 sm:px-8 -mt-12 sm:-mt-14 pb-10 space-y-8">
-        {/* —— Acción principal + indicadores —— */}
-        <section className="grid gap-4 lg:grid-cols-5">
-          <NextSampleCard next={next?.sample} done={next?.done ?? 0} allDone={rows.length > 0 && !next} />
-
-          <div className="lg:col-span-2 grid grid-cols-3 lg:grid-cols-1 gap-3">
-            <StatTile
-              icon={Grape}
-              label="Registradas"
-              value={rows.length}
-              tint="bg-[#f3ecfb] text-[#6b3fa0]"
-            />
-            <StatTile
-              icon={CheckCircle2}
-              label="Completadas"
-              value={completed}
-              tint="bg-[#e3f5ea] text-[#1f7a4a]"
-            />
-            <StatTile
-              icon={Clock3}
-              label="Pendientes"
-              value={pending}
-              tint="bg-[#fff1dc] text-[#b0650d]"
-            />
-          </div>
-        </section>
-
-        {/* —— Accesos —— */}
-        <section>
-          <SectionTitle title="Accesos rápidos" />
-          <div className="grid gap-3 sm:gap-4 sm:grid-cols-3">
-            <ShortcutCard
-              to="/ficha"
-              icon={ClipboardList}
-              title="Ficha de cata"
-              text="Puntúa vista, olfato, sabor y valoración global."
-              iconTint="bg-[#e3f5ea] text-[#1f7a4a]"
-              hover="hover:border-[#a4e0bd]"
-            />
-            <ShortcutCard
-              to="/muestras"
-              icon={PlusCircle}
-              title="Registrar muestras"
-              text="Nombre del vino, bodega, categoría y añada."
-              iconTint="bg-[#fbe7ec] text-[#8e2440]"
-              hover="hover:border-[#f2b8c6]"
-            />
-            <ShortcutCard
-              to="/configuracion"
-              icon={Settings}
-              title="Configuración"
-              text="Medallas, rangos oficiales y sincronización."
-              iconTint="bg-[#e6eef8] text-[#2f5d8c]"
-              hover="hover:border-[#b6cce6]"
-            />
-          </div>
-        </section>
-
-        {/* —— Muestras —— */}
-        <section>
-          <SectionTitle
-            title="Muestras de la sesión"
-            action={
-              <Link
-                to="/muestras"
-                className="text-sm font-semibold text-[#1f7a4a] hover:underline"
-              >
-                Gestionar
-              </Link>
-            }
+      <PageBody>
+        {/* KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <Kpi
+            to="/muestras"
+            icon={Grape}
+            tint="bg-[#f1eafa] text-[#6b3fa0]"
+            label="Muestras"
+            value={rows.length}
+            hint="registradas"
           />
-          {rows.length === 0 ? (
-            <div className="rounded-3xl border-2 border-dashed border-stone-300 bg-white/60 p-8 text-center">
-              <p className="font-bold text-stone-800">Aún no hay muestras</p>
-              <p className="mt-1 text-sm text-stone-500">
-                Registra la primera para empezar a catar.
-              </p>
-            </div>
-          ) : (
-            <ul className="rounded-3xl bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(26_67_46/0.18)] divide-y divide-stone-100 overflow-hidden">
-              {rows.map(({ sample, done, total, status }) => (
-                <li key={sample.id}>
-                  <Link
-                    to={`/ficha?muestra=${sample.id}`}
-                    className="flex items-center gap-4 px-4 sm:px-6 py-4 hover:bg-[#faf8f4] transition-colors"
-                  >
-                    <span className="hidden sm:grid size-11 shrink-0 place-items-center rounded-2xl bg-[#f6f4ef] text-xs font-bold text-stone-500 tabular-nums">
-                      {sample.code}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-stone-900 truncate">
-                        {sample.name?.trim() || `Muestra ${sample.code}`}
-                      </p>
-                      <p className="text-sm text-stone-500 truncate">
-                        {[sample.winery, sample.category].filter(Boolean).join(' · ') ||
-                          `Muestra ${sample.code}`}
-                      </p>
-                    </div>
-                    <StatusChip status={status} done={done} />
-                    <span
-                      className={`w-10 text-right text-xl font-black tabular-nums ${
-                        total > 0 ? 'text-[#b33a2e]' : 'text-stone-300'
-                      }`}
-                    >
-                      {total || '–'}
-                    </span>
-                    <ChevronRight className="size-5 shrink-0 text-stone-300" />
+          <Kpi
+            to="/catas?estado=done"
+            icon={ListChecks}
+            tint="bg-[#e3f5ea] text-[#1f7a4a]"
+            label="Completadas"
+            value={completed.length}
+            hint={`${pct}% de la sesión`}
+            bar={pct}
+          />
+          <Kpi
+            to={`/muestras?estado=${inProgress.length ? 'progress' : 'todo'}`}
+            icon={ClipboardList}
+            tint="bg-[#fff1dc] text-[#b0650d]"
+            label="Pendientes"
+            value={inProgress.length + todo.length}
+            hint={inProgress.length ? `${inProgress.length} en curso` : 'ninguna en curso'}
+          />
+          <Kpi
+            to="/catas"
+            icon={Award}
+            tint="bg-[#fbe7ec] text-[#8e2440]"
+            label="Media"
+            value={avg ?? '—'}
+            hint={best != null ? `máxima ${best}` : 'sin fichas completas'}
+          />
+        </div>
+
+        <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2 space-y-5 sm:space-y-6">
+            {/* Próxima muestra */}
+            {next ? (
+              <Link
+                to={`/ficha?muestra=${next.sample.id}`}
+                className="group flex items-center gap-4 rounded-2xl bg-gradient-to-r from-[#8e2440] to-[#6a1a30] p-4 sm:p-5 text-white shadow-[0_14px_34px_-18px_rgb(92_21_40/0.8)] transition hover:-translate-y-0.5"
+              >
+                <span className="hidden sm:grid size-12 shrink-0 place-items-center rounded-xl bg-white/15">
+                  <Wine className="size-6" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f7c9d4]">
+                    {next.status === 'progress'
+                      ? `Continuar · ${next.done}/${TOTAL_CRITERIA} criterios`
+                      : 'Siguiente muestra'}
+                  </p>
+                  <p className="mt-0.5 text-lg sm:text-xl font-black truncate">{wineName(next.sample)}</p>
+                  <p className="text-sm text-[#f7c9d4] truncate">
+                    {[next.sample.winery, next.sample.category].filter(Boolean).join(' · ') ||
+                      'Bodega sin indicar'}
+                  </p>
+                </div>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-[#8e2440] transition group-hover:translate-x-0.5">
+                  <ArrowRight className="size-5" />
+                </span>
+              </Link>
+            ) : (
+              rows.length > 0 && (
+                <div className="rounded-2xl bg-[#e3f5ea] border border-[#bfe5cd] p-5 text-[#1f7a4a] font-bold">
+                  Todas las muestras están puntuadas.
+                </div>
+              )
+            )}
+
+            {/* Últimas catas */}
+            <Card
+              title="Últimas catas"
+              action={
+                <Link to="/catas" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                  Ver todas
+                </Link>
+              }
+            >
+              {recent.length === 0 ? (
+                <p className="px-5 py-8 text-center text-sm text-stone-500">
+                  Todavía no se ha puntuado ninguna muestra.
+                </p>
+              ) : (
+                <ul className="divide-y divide-stone-100">
+                  {recent.map((r) => (
+                    <li key={r.sample.id}>
+                      <Link
+                        to={`/ficha?muestra=${r.sample.id}`}
+                        className="flex items-center gap-3 px-4 sm:px-5 py-3 hover:bg-[#faf9f6] transition-colors"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-stone-900 truncate">{wineName(r.sample)}</p>
+                          <p className="text-xs text-stone-500 truncate">
+                            {[r.sample.winery, formatDate(r.tastedAt)].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                        {r.status === 'done' ? (
+                          settings.showMedal && (
+                            <span className="hidden sm:inline">
+                              <MedalChip medal={r.medal} />
+                            </span>
+                          )
+                        ) : (
+                          <StatusChip status={r.status} done={r.done} />
+                        )}
+                        <ScoreValue total={r.total} className="w-10 text-right text-xl" />
+                        <ChevronRight className="size-4 shrink-0 text-stone-300" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+
+          <div className="space-y-5 sm:space-y-6">
+            {/* Estado de la sesión */}
+            <Card
+              title="Estado de la sesión"
+              bodyClassName="p-4 sm:p-5"
+              action={
+                <Link to="/muestras" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                  Ver muestras
+                </Link>
+              }
+            >
+              <div className="flex h-3 rounded-full overflow-hidden bg-stone-100">
+                <Segment n={completed.length} of={rows.length} className="bg-[#2f9e5f]" />
+                <Segment n={inProgress.length} of={rows.length} className="bg-[#f0a43a]" />
+              </div>
+              <ul className="mt-3 -mx-2 text-sm">
+                <Legend to="/muestras?estado=done" color="bg-[#2f9e5f]" label="Completadas" value={completed.length} />
+                <Legend to="/muestras?estado=progress" color="bg-[#f0a43a]" label="En curso" value={inProgress.length} />
+                <Legend to="/muestras?estado=todo" color="bg-stone-200" label="Sin empezar" value={todo.length} />
+              </ul>
+            </Card>
+
+            {settings.showMedal && (
+              <Card
+                title="Medallas"
+                bodyClassName="p-4 sm:p-5 space-y-3"
+                action={
+                  <Link to="/catas?estado=done" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                    Ver catas
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                }
+              >
+                {MEDAL_ORDER.map((m) => {
+                  const n = completed.filter((r) => r.medal === m).length
+                  const w = completed.length ? (n / completed.length) * 100 : 0
+                  return (
+                    <div key={m} className="flex items-center gap-3 text-sm">
+                      <span className="w-24 shrink-0 font-semibold text-stone-600">{medalLabel(m)}</span>
+                      <div className="flex-1 h-2 rounded-full bg-stone-100 overflow-hidden">
+                        <div className={`h-full rounded-full ${MEDAL_STYLE[m].bar}`} style={{ width: `${w}%` }} />
+                      </div>
+                      <span className="w-5 text-right font-bold tabular-nums text-stone-800">{n}</span>
+                    </div>
+                  )
+                })}
+              </Card>
+            )}
+
+            <Card title="Accesos" bodyClassName="p-2">
+              <QuickLink to="/registrar" icon={PlusCircle} tint="bg-[#fbe7ec] text-[#8e2440]" label="Registrar muestra" />
+              <QuickLink to="/muestras" icon={Grape} tint="bg-[#f1eafa] text-[#6b3fa0]" label="Listado de muestras" />
+              <QuickLink to="/configuracion" icon={Settings} tint="bg-[#e6eef8] text-[#2f5d8c]" label="Configuración" />
+            </Card>
+          </div>
+        </div>
 
         {demoMode && (
-          <p className="mx-auto max-w-md rounded-2xl bg-[#fff1dc] px-4 py-3 text-center text-xs leading-relaxed text-[#8a5410]">
-            Modo local: los datos se guardan solo en este dispositivo. Añade las
-            credenciales de Supabase para sincronizar en la nube.
+          <p className="mx-auto max-w-md rounded-xl bg-[#fff1dc] px-4 py-3 text-center text-xs leading-relaxed text-[#8a5410]">
+            Modo local: los datos se guardan solo en este dispositivo.
           </p>
         )}
-      </div>
+      </PageBody>
     </div>
   )
 }
 
-function ProgressRing({
-  pct,
-  completed,
-  total,
-}: {
-  pct: number
-  completed: number
-  total: number
-}) {
-  const r = 42
-  const c = 2 * Math.PI * r
-  return (
-    <div className="hidden sm:flex shrink-0 items-center gap-4 rounded-3xl bg-white/10 backdrop-blur px-5 py-4 ring-1 ring-white/15">
-      <svg viewBox="0 0 100 100" className="size-20 -rotate-90">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="rgb(255 255 255 / 0.15)" strokeWidth="10" />
-        <circle
-          cx="50"
-          cy="50"
-          r={r}
-          fill="none"
-          stroke="#7fe0a4"
-          strokeWidth="10"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct / 100)}
-          className="transition-[stroke-dashoffset] duration-700"
-        />
-      </svg>
-      <div>
-        <p className="text-3xl font-black tabular-nums leading-none">{pct}%</p>
-        <p className="mt-1 text-xs font-medium text-[#cdebd8]/80">
-          {completed} de {total} catadas
-        </p>
-      </div>
-    </div>
-  )
-}
-
-function NextSampleCard({
-  next,
-  done,
-  allDone,
-}: {
-  next?: Sample
-  done: number
-  allDone: boolean
-}) {
-  const href = next ? `/ficha?muestra=${next.id}` : '/ficha'
-  const started = done > 0
-  return (
-    <Link
-      to={href}
-      className="group lg:col-span-3 relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#8e2440] to-[#5c1528] text-white p-6 sm:p-7 shadow-[0_18px_40px_-18px_rgb(92_21_40/0.7)] transition hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-18px_rgb(92_21_40/0.75)]"
-    >
-      <Wine className="pointer-events-none absolute -right-4 -bottom-6 size-40 text-white/[0.07] rotate-12" />
-      <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#f7c9d4]">
-        {allDone ? 'Sesión completada' : started ? 'Continuar cata' : 'Siguiente muestra'}
-      </p>
-
-      {next ? (
-        <>
-          <h2 className="mt-3 text-2xl sm:text-3xl font-black leading-tight">
-            {next.name?.trim() || `Muestra ${next.code}`}
-          </h2>
-          <p className="mt-1 text-[15px] font-medium text-[#f7c9d4]">
-            {[next.winery, next.category].filter(Boolean).join(' · ') || `Muestra ${next.code}`}
-          </p>
-          {started && (
-            <div className="mt-4 max-w-xs">
-              <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#ffc9d6]"
-                  style={{ width: `${(done / TOTAL_CRITERIA) * 100}%` }}
-                />
-              </div>
-              <p className="mt-1.5 text-xs text-[#f7c9d4]/90">
-                {done} de {TOTAL_CRITERIA} criterios puntuados
-              </p>
-            </div>
-          )}
-        </>
-      ) : (
-        <h2 className="mt-3 text-2xl sm:text-3xl font-black leading-tight">
-          {allDone ? 'Todas las muestras están puntuadas' : 'Registra muestras para empezar'}
-        </h2>
-      )}
-
-      <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#7a1f37] shadow-md transition group-hover:gap-3">
-        {allDone ? 'Revisar fichas' : started ? 'Continuar' : 'Empezar a catar'}
-        <ArrowRight className="size-4" />
-      </span>
-    </Link>
-  )
-}
-
-function StatTile({
-  icon: Icon,
-  label,
-  value,
-  tint,
-}: {
-  icon: LucideIcon
-  label: string
-  value: number
-  tint: string
-}) {
-  return (
-    <div className="rounded-3xl bg-white p-4 sm:px-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-14px_rgb(26_67_46/0.2)] flex flex-col lg:flex-row lg:items-center gap-3">
-      <span className={`grid size-10 sm:size-11 shrink-0 place-items-center rounded-2xl ${tint}`}>
-        <Icon className="size-5" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-2xl sm:text-3xl font-black tabular-nums leading-none text-stone-900">
-          {value}
-        </p>
-        <p className="mt-1 text-xs sm:text-sm font-medium text-stone-500 truncate">{label}</p>
-      </div>
-    </div>
-  )
-}
-
-function ShortcutCard({
+function Kpi({
   to,
   icon: Icon,
-  title,
-  text,
-  iconTint,
-  hover,
+  tint,
+  label,
+  value,
+  hint,
+  bar,
 }: {
   to: string
   icon: LucideIcon
-  title: string
-  text: string
-  iconTint: string
-  hover: string
+  tint: string
+  label: string
+  value: number | string
+  hint: string
+  bar?: number
 }) {
   return (
     <Link
       to={to}
-      className={`group flex items-center gap-4 sm:block rounded-3xl bg-white border-2 border-transparent p-4 sm:p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-14px_rgb(26_67_46/0.2)] transition hover:-translate-y-0.5 ${hover}`}
+      className="group block rounded-2xl bg-white border border-stone-200/70 p-4 sm:p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_30px_-18px_rgb(26_67_46/0.25)] transition hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_16px_34px_-18px_rgb(26_67_46/0.35)] active:scale-[0.99]"
     >
-      <div className="flex shrink-0 items-center justify-between">
-        <span className={`grid size-12 place-items-center rounded-2xl ${iconTint}`}>
-          <Icon className="size-6" />
-        </span>
-        <ArrowRight className="hidden sm:block size-5 text-stone-300 transition group-hover:translate-x-0.5 group-hover:text-stone-500" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <h3 className="sm:mt-5 text-base sm:text-lg font-extrabold text-stone-900">{title}</h3>
-        <p className="mt-0.5 sm:mt-1 text-sm leading-snug sm:leading-relaxed text-stone-500">
-          {text}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.12em] text-stone-500">
+          {label}
         </p>
+        <span className={`grid size-8 sm:size-9 place-items-center rounded-xl ${tint}`}>
+          <Icon className="size-4 sm:size-[18px]" />
+        </span>
       </div>
-      <ChevronRight className="sm:hidden size-5 shrink-0 text-stone-300" />
+      <p className="mt-2 text-3xl sm:text-4xl font-black tabular-nums tracking-tight text-stone-900">
+        {value}
+      </p>
+      {bar != null ? (
+        <div className="mt-2">
+          <div className="h-1.5 rounded-full bg-stone-100 overflow-hidden">
+            <div className="h-full rounded-full bg-[#2f9e5f]" style={{ width: `${bar}%` }} />
+          </div>
+          <p className="mt-1.5 text-xs text-stone-500">{hint}</p>
+        </div>
+      ) : (
+        <p className="mt-1 text-xs text-stone-500">{hint}</p>
+      )}
     </Link>
   )
 }
 
-function SectionTitle({ title, action }: { title: string; action?: React.ReactNode }) {
+function Segment({ n, of, className }: { n: number; of: number; className: string }) {
+  if (!of || !n) return null
+  return <div className={className} style={{ width: `${(n / of) * 100}%` }} />
+}
+
+function Legend({
+  to,
+  color,
+  label,
+  value,
+}: {
+  to: string
+  color: string
+  label: string
+  value: number
+}) {
   return (
-    <div className="mb-3 flex items-end justify-between px-1">
-      <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900">{title}</h2>
-      {action}
-    </div>
+    <li>
+      <Link
+        to={to}
+        className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-[#f6f4ef] transition-colors"
+      >
+        <span className={`size-2.5 rounded-full ${color}`} />
+        <span className="flex-1 text-stone-600">{label}</span>
+        <span className="font-bold tabular-nums text-stone-900">{value}</span>
+        <ChevronRight className="size-3.5 text-stone-300" />
+      </Link>
+    </li>
   )
 }
 
-function StatusChip({ status, done }: { status: Status; done: number }) {
-  if (status === 'done')
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#e3f5ea] px-2 sm:px-2.5 py-1 text-xs font-bold text-[#1f7a4a]">
-        <CheckCircle2 className="size-3.5" />
-        <span className="hidden sm:inline">Completada</span>
-      </span>
-    )
-  if (status === 'progress')
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1dc] px-2.5 py-1 text-xs font-bold text-[#b0650d] tabular-nums">
-        <Clock3 className="size-3.5" /> {done}/{TOTAL_CRITERIA}
-      </span>
-    )
+function QuickLink({
+  to,
+  icon: Icon,
+  tint,
+  label,
+}: {
+  to: string
+  icon: LucideIcon
+  tint: string
+  label: string
+}) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 sm:px-2.5 py-1 text-xs font-bold text-stone-500">
-      <CircleDashed className="size-3.5" />
-      <span className="hidden sm:inline">Sin empezar</span>
-    </span>
+    <Link
+      to={to}
+      className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-[#f6f4ef] transition-colors"
+    >
+      <span className={`grid size-9 place-items-center rounded-xl ${tint}`}>
+        <Icon className="size-[18px]" />
+      </span>
+      <span className="flex-1 text-sm font-bold text-stone-800">{label}</span>
+      <ChevronRight className="size-4 text-stone-300" />
+    </Link>
   )
 }

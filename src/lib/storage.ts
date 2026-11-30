@@ -1,5 +1,6 @@
 import type { Profile, Sample, ScoreRecord, AppSettings } from '../types'
 import { DEFAULT_THRESHOLDS } from '../data/criteria'
+import { THEMES } from '../data/themes'
 
 const KEYS = {
   profile: 'cataris_v2_profile',
@@ -52,7 +53,12 @@ export function defaultSettings(): AppSettings {
   return {
     autoSave: true,
     showMedal: true,
+    showCode: true,
     medalThresholds: { ...DEFAULT_THRESHOLDS },
+    theme: 'verde',
+    appName: 'CATARIS',
+    appSubtitle: 'Cata profesional',
+    logo: null,
   }
 }
 
@@ -102,14 +108,22 @@ export const localStore = {
   getSettings(): AppSettings {
     const raw = read<Partial<AppSettings> | null>(KEYS.settings, null)
     if (!raw) return defaultSettings()
+    // Baremos guardados con bronce son anteriores al cambio a la norma OIV
+    const stored = raw.medalThresholds as (AppSettings['medalThresholds'] & { bronce?: number }) | undefined
+    const thresholds =
+      !stored || 'bronce' in stored
+        ? { ...DEFAULT_THRESHOLDS }
+        : { gran_oro: stored.gran_oro, oro: stored.oro, plata: stored.plata }
     return {
       ...defaultSettings(),
       ...raw,
-      medalThresholds: {
-        ...DEFAULT_THRESHOLDS,
-        ...(raw.medalThresholds ?? {}),
-      },
+      medalThresholds: thresholds,
       showMedal: raw.showMedal ?? true,
+      showCode: raw.showCode ?? true,
+      theme: raw.theme && raw.theme in THEMES ? raw.theme : 'verde',
+      appName: raw.appName?.trim() || 'CATARIS',
+      appSubtitle: raw.appSubtitle ?? 'Cata profesional',
+      logo: raw.logo ?? null,
     }
   },
   setSettings(settings: AppSettings) {

@@ -1,24 +1,59 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, Database } from 'lucide-react'
+import { ArrowLeft, Check, Database, ImageUp, RotateCcw, Trash2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { DEFAULT_THRESHOLDS, OFFICIAL_THRESHOLDS } from '../data/criteria'
+import { OFFICIAL_THRESHOLDS } from '../data/criteria'
+import { THEMES, applyTheme, type ThemeId } from '../data/themes'
+import { localStore } from '../lib/storage'
+import { AppLogo, resizeLogo } from '../components/AppLogo'
 import type { MedalThresholds } from '../types'
 
 export function Configuracion() {
   const { settings, updateSettings, demoMode } = useApp()
   const [showMedal, setShowMedal] = useState(settings.showMedal)
+  const [showCode, setShowCode] = useState(settings.showCode)
   const [thresholds, setThresholds] = useState<MedalThresholds>(
     settings.medalThresholds,
   )
+  const [theme, setTheme] = useState<ThemeId>(settings.theme)
+  const [appName, setAppName] = useState(settings.appName)
+  const [appSubtitle, setAppSubtitle] = useState(settings.appSubtitle)
+  const [logo, setLogo] = useState<string | null>(settings.logo)
+  const [logoError, setLogoError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
   const [saved, setSaved] = useState(false)
+
+  // Vista previa del color al elegirlo; al salir sin guardar vuelve el guardado
+  useEffect(() => applyTheme(theme), [theme])
+  useEffect(() => () => applyTheme(localStore.getSettings().theme), [])
+
+  async function onLogo(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setLogoError('')
+    if (!file.type.startsWith('image/')) {
+      setLogoError('El archivo debe ser una imagen (PNG, JPG, SVG…).')
+      return
+    }
+    try {
+      setLogo(await resizeLogo(file))
+    } catch {
+      setLogoError('No se pudo leer la imagen.')
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     await updateSettings({
       showMedal,
+      showCode,
       medalThresholds: thresholds,
+      theme,
+      appName: appName.trim() || 'CATARIS',
+      appSubtitle: appSubtitle.trim(),
+      logo,
     })
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
@@ -26,7 +61,7 @@ export function Configuracion() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <header className="bg-[#1a432e] text-white px-4 sm:px-6 pt-4 pb-8">
+      <header className="bg-brand text-white px-4 sm:px-6 pt-4 pb-8">
         <div className="flex items-center gap-2 max-w-3xl mx-auto">
           <Link
             to="/"
@@ -36,8 +71,8 @@ export function Configuracion() {
             <ArrowLeft className="size-5" />
           </Link>
           <div>
-            <p className="text-[10px] tracking-[0.18em] uppercase text-emerald-200/70">
-              CATARIS
+            <p className="text-[10px] tracking-[0.18em] uppercase text-brand-accent">
+              {settings.appName}
             </p>
             <h1 className="text-xl font-extrabold">Configuración</h1>
           </div>
@@ -71,6 +106,142 @@ export function Configuracion() {
           onSubmit={onSubmit}
           className="rounded-3xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-6 space-y-6"
         >
+          <section className="space-y-4">
+            <h2 className="text-sm font-bold text-stone-500 uppercase tracking-wider">
+              Apariencia
+            </h2>
+
+            <div className="space-y-2">
+              <span className="label">Color corporativo</span>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {(Object.keys(THEMES) as ThemeId[]).map((id) => {
+                  const t = THEMES[id]
+                  const active = theme === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTheme(id)}
+                      aria-pressed={active}
+                      className={`flex items-center gap-2.5 rounded-xl border-2 p-2 pr-3 text-left transition ${
+                        active ? 'border-brand bg-brand-soft' : 'border-stone-200 hover:border-stone-300'
+                      }`}
+                    >
+                      <span
+                        className="grid size-9 shrink-0 place-items-center rounded-lg text-white shadow-sm"
+                        style={{ background: `linear-gradient(135deg, ${t.light}, ${t.dark})` }}
+                      >
+                        {active && <Check className="size-4" strokeWidth={3} />}
+                      </span>
+                      <span className="text-sm font-bold text-stone-800 leading-tight">{t.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="label">Nombre de la aplicación</span>
+                <input
+                  className="field"
+                  value={appName}
+                  maxLength={24}
+                  onChange={(e) => setAppName(e.target.value)}
+                  placeholder="CATARIS"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="label">Subtítulo</span>
+                <input
+                  className="field"
+                  value={appSubtitle}
+                  maxLength={32}
+                  onChange={(e) => setAppSubtitle(e.target.value)}
+                  placeholder="Cata profesional"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-2">
+              <span className="label">Logo</span>
+              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-stone-200 bg-stone-50/80 p-4">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <AppLogo logo={logo} className="size-12" />
+                  <div className="min-w-0">
+                    <p className="text-lg font-black tracking-tight text-brand leading-none truncate">
+                      {appName.trim() || 'CATARIS'}
+                    </p>
+                    {appSubtitle.trim() && (
+                      <p className="mt-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-stone-400 truncate">
+                        {appSubtitle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onLogo} />
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-bold text-stone-700 hover:bg-stone-50"
+                  >
+                    <ImageUp className="size-4" />
+                    {logo ? 'Cambiar' : 'Subir logo'}
+                  </button>
+                  {logo && (
+                    <button
+                      type="button"
+                      onClick={() => setLogo(null)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-bold text-stone-500 hover:text-rose-600 hover:bg-rose-50"
+                      aria-label="Quitar logo"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p className="text-[11px] text-stone-400">
+                Mejor una imagen cuadrada con fondo transparente. Se reduce automáticamente.
+              </p>
+              {logoError && <p className="text-sm font-semibold text-rose-600">{logoError}</p>}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTheme('verde')
+                setAppName('CATARIS')
+                setAppSubtitle('Cata profesional')
+                setLogo(null)
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800"
+            >
+              <RotateCcw className="size-3.5" /> Restaurar apariencia original
+            </button>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-stone-500 uppercase tracking-wider">
+              Muestras
+            </h2>
+            <label className="flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-stone-50/80 px-4 py-3.5 cursor-pointer">
+              <div>
+                <p className="font-semibold text-stone-900">Mostrar código de muestra</p>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  El código es opcional. Si se desactiva, no aparece en el registro, la ficha
+                  ni los listados.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={showCode}
+                onChange={(e) => setShowCode(e.target.checked)}
+                className="size-5 accent-brand rounded"
+              />
+            </label>
+          </section>
+
           <section className="space-y-3">
             <h2 className="text-sm font-bold text-stone-500 uppercase tracking-wider">
               Medallas
@@ -86,7 +257,7 @@ export function Configuracion() {
                 type="checkbox"
                 checked={showMedal}
                 onChange={(e) => setShowMedal(e.target.checked)}
-                className="size-5 accent-[#1a432e] rounded"
+                className="size-5 accent-brand rounded"
               />
             </label>
           </section>
@@ -102,26 +273,18 @@ export function Configuracion() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="rounded-lg bg-[#1a432e]/10 text-[#1a432e] px-3 py-1.5 text-xs font-bold"
+                className="rounded-lg bg-brand/10 text-brand px-3 py-1.5 text-xs font-bold"
                 onClick={() => setThresholds({ ...OFFICIAL_THRESHOLDS })}
               >
-                Cargar baremo oficial
-              </button>
-              <button
-                type="button"
-                className="rounded-lg bg-stone-100 text-stone-600 px-3 py-1.5 text-xs font-semibold"
-                onClick={() => setThresholds({ ...DEFAULT_THRESHOLDS })}
-              >
-                Restaurar por defecto
+                Restaurar baremo oficial OIV
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               {(
                 [
                   ['gran_oro', 'Gran oro'],
                   ['oro', 'Oro'],
                   ['plata', 'Plata'],
-                  ['bronce', 'Bronce'],
                 ] as const
               ).map(([key, label]) => (
                 <label key={key} className="block space-y-1.5">
@@ -143,14 +306,15 @@ export function Configuracion() {
               ))}
             </div>
             <p className="text-[11px] text-stone-400">
-              Oficial OIV habitual: Gran oro 92 · Oro 85 · Plata 80 · Bronce 75
+              Norma OIV para concursos: Gran oro ≥92 · Oro ≥85 · Plata ≥82. No existe bronce;
+              por debajo de 82 no hay medalla.
             </p>
           </section>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1a432e] text-white px-5 py-3 text-sm font-bold hover:brightness-110"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand text-white px-5 py-3 text-sm font-bold hover:brightness-110"
             >
               Guardar cambios
             </button>

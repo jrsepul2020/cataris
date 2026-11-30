@@ -1,231 +1,344 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Plus, Trash2, Wine } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { Card, PageBody, PageHeader } from '../components/PageHeader'
+import { ScoreValue, StatusChip } from '../components/Chips'
+import { useSampleRows, wineName } from '../lib/useSampleRows'
+
+const BASE_CATEGORIES = ['Vinos Tranquilos', 'Espumosos', 'Generosos', 'Rosados', 'Dulces']
+
+const VARIETIES = [
+  'Tempranillo',
+  'Garnacha',
+  'Monastrell',
+  'Mencía',
+  'Bobal',
+  'Graciano',
+  'Cabernet Sauvignon',
+  'Merlot',
+  'Syrah',
+  'Pinot Noir',
+  'Albariño',
+  'Verdejo',
+  'Godello',
+  'Viura / Macabeo',
+  'Xarel·lo',
+  'Parellada',
+  'Chardonnay',
+  'Sauvignon Blanc',
+  'Palomino Fino',
+  'Pedro Ximénez',
+  'Moscatel',
+]
+
+const CURRENT_YEAR = new Date().getFullYear()
+const VINTAGES = Array.from({ length: CURRENT_YEAR - 1950 + 1 }, (_, i) => String(CURRENT_YEAR - i))
 
 export function RegistrarMuestras() {
-  const { samples, addSample, deleteSample, getScoreForSample } = useApp()
-  const [code, setCode] = useState('')
+  const { samples, addSample, deleteSample, settings } = useApp()
+  const rows = useSampleRows()
+  const { showCode } = settings
+
   const [name, setName] = useState('')
-  const [category, setCategory] = useState('')
   const [winery, setWinery] = useState('')
+  const [category, setCategory] = useState('')
+  const [customCategory, setCustomCategory] = useState(false)
   const [variety, setVariety] = useState('')
   const [vintage, setVintage] = useState('')
+  const [code, setCode] = useState('')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [added, setAdded] = useState<string | null>(null)
+
+  const categories = useMemo(() => {
+    const extra = samples
+      .map((s) => s.category?.trim())
+      .filter((c): c is string => !!c && !BASE_CATEGORIES.includes(c))
+    return [...BASE_CATEGORIES, ...new Set(extra)]
+  }, [samples])
+
+  const wineries = useMemo(
+    () => [...new Set(samples.map((s) => s.winery?.trim()).filter(Boolean))] as string[],
+    [samples],
+  )
+
+  function reset() {
+    setName('')
+    setWinery('')
+    setCategory('')
+    setCustomCategory(false)
+    setVariety('')
+    setVintage('')
+    setCode('')
+    setNotes('')
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
-    const trimmed = code.trim()
-    if (!trimmed) {
-      setError('El código de muestra es obligatorio.')
+    const trimmedName = name.trim()
+    const trimmedCode = code.trim()
+    if (!trimmedName) {
+      setError('Indica el nombre del vino.')
       return
     }
-    if (samples.some((s) => s.code === trimmed)) {
-      setError('Ya existe una muestra con ese código.')
+    if (trimmedCode && samples.some((s) => s.code === trimmedCode)) {
+      setError(`Ya existe una muestra con el código ${trimmedCode}.`)
       return
     }
     setSaving(true)
     try {
-      await addSample({
-        code: trimmed,
-        name: name.trim() || `Muestra ${trimmed}`,
+      const created = await addSample({
+        code: trimmedCode || null,
+        name: trimmedName,
         category: category.trim() || null,
         winery: winery.trim() || null,
         variety: variety.trim() || null,
-        vintage: vintage.trim() || null,
+        vintage: vintage || null,
         notes: notes.trim() || null,
       })
-      setCode('')
-      setName('')
-      setCategory('')
-      setWinery('')
-      setVariety('')
-      setVintage('')
-      setNotes('')
+      setAdded(showCode ? `${trimmedName} (código ${created.code})` : trimmedName)
+      setTimeout(() => setAdded(null), 3500)
+      reset()
     } finally {
       setSaving(false)
     }
   }
 
+  const recent = [...rows].reverse()
+
   return (
-    <div className="flex flex-col min-h-full">
-      <header className="bg-[#1a432e] text-white px-4 sm:px-6 pt-4 pb-8">
-        <div className="flex items-center gap-2 max-w-3xl mx-auto">
-          <Link
-            to="/"
-            className="size-10 grid place-items-center rounded-xl hover:bg-white/10"
-            aria-label="Volver"
-          >
-            <ArrowLeft className="size-5" />
-          </Link>
-          <div>
-            <p className="text-[10px] tracking-[0.18em] uppercase text-emerald-200/70">
-              CATARIS
-            </p>
-            <h1 className="text-xl font-extrabold">Registrar muestras</h1>
+    <div className="min-h-full bg-[#f4f3ef]">
+      <PageHeader
+        eyebrow="Muestras"
+        title="Registrar vino"
+        subtitle="Añade los vinos que se van a catar. Solo el nombre es obligatorio."
+      />
+
+      <PageBody>
+        <div className="grid gap-5 sm:gap-6 lg:grid-cols-5">
+          <form onSubmit={onSubmit} className="lg:col-span-3 min-w-0 space-y-5" noValidate>
+            <Card title="El vino" bodyClassName="p-4 sm:p-5 grid gap-4 sm:grid-cols-2">
+              <Field label="Nombre del vino" required htmlFor="name" className="sm:col-span-2">
+                <input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ej. Vega Sicilia Único"
+                  className="field text-base"
+                  autoComplete="off"
+                />
+              </Field>
+              <Field label="Bodega / Empresa" htmlFor="winery" className="sm:col-span-2">
+                <input
+                  id="winery"
+                  value={winery}
+                  onChange={(e) => setWinery(e.target.value)}
+                  placeholder="Ej. Bodegas Vega Sicilia"
+                  className="field text-base"
+                  list="wineries"
+                  autoComplete="off"
+                />
+                <datalist id="wineries">
+                  {wineries.map((w) => (
+                    <option key={w} value={w} />
+                  ))}
+                </datalist>
+              </Field>
+            </Card>
+
+            <Card title="Clasificación" bodyClassName="p-4 sm:p-5 space-y-4">
+              <Field label="Categoría">
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((c) => (
+                    <Choice
+                      key={c}
+                      active={!customCategory && category === c}
+                      onClick={() => {
+                        setCustomCategory(false)
+                        setCategory(category === c ? '' : c)
+                      }}
+                    >
+                      {c}
+                    </Choice>
+                  ))}
+                  <Choice
+                    active={customCategory}
+                    onClick={() => {
+                      setCustomCategory(true)
+                      setCategory('')
+                    }}
+                  >
+                    Otra…
+                  </Choice>
+                </div>
+                {customCategory && (
+                  <input
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    placeholder="Escribe la categoría"
+                    className="field text-base mt-2"
+                    autoFocus
+                  />
+                )}
+              </Field>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Variedad" htmlFor="variety">
+                  <input
+                    id="variety"
+                    value={variety}
+                    onChange={(e) => setVariety(e.target.value)}
+                    placeholder="Ej. Tempranillo"
+                    className="field text-base"
+                    list="varieties"
+                    autoComplete="off"
+                  />
+                  <datalist id="varieties">
+                    {VARIETIES.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                </Field>
+                <Field label="Añada" htmlFor="vintage">
+                  <div className="relative">
+                    <select
+                      id="vintage"
+                      value={vintage}
+                      onChange={(e) => setVintage(e.target.value)}
+                      className="field text-base appearance-none pr-10"
+                    >
+                      <option value="">Sin añada</option>
+                      {VINTAGES.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-stone-400" />
+                  </div>
+                </Field>
+              </div>
+            </Card>
+
+            <Card title="Detalles opcionales" bodyClassName="p-4 sm:p-5 grid gap-4 sm:grid-cols-2">
+              {showCode && (
+                <Field label="Código de muestra" htmlFor="code" hint="Opcional">
+                  <input
+                    id="code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="Automático si lo dejas vacío"
+                    className="field text-base"
+                    inputMode="numeric"
+                    autoComplete="off"
+                  />
+                </Field>
+              )}
+              <Field label="Notas internas" htmlFor="notes" className={showCode ? '' : 'sm:col-span-2'}>
+                <input
+                  id="notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ej. DO Ribera del Duero"
+                  className="field text-base"
+                />
+              </Field>
+            </Card>
+
+            {error && (
+              <p className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">
+                {error}
+              </p>
+            )}
+
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
+              <button
+                type="button"
+                onClick={reset}
+                className="rounded-xl border border-stone-200 bg-white px-5 py-3 text-sm font-semibold text-stone-600 hover:bg-stone-50"
+              >
+                Limpiar
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl bg-[#15803d] text-white px-6 py-3.5 text-sm font-extrabold shadow-md shadow-[#15803d]/25 hover:bg-[#166534] disabled:opacity-60"
+              >
+                <Plus className="size-4" />
+                {saving ? 'Guardando…' : 'Añadir vino'}
+              </button>
+              {added && (
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1f7a4a]">
+                  <Check className="size-4" /> {added} añadido
+                </span>
+              )}
+            </div>
+          </form>
+
+          <div className="lg:col-span-2 min-w-0">
+            <Card
+              title={`Vinos registrados (${rows.length})`}
+              action={
+                <Link to="/muestras" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                  Ver listado
+                </Link>
+              }
+            >
+              {recent.length === 0 ? (
+                <p className="px-5 py-10 text-center text-sm text-stone-500">
+                  Aún no hay vinos registrados.
+                </p>
+              ) : (
+                <ul className="divide-y divide-stone-100 max-h-[32rem] overflow-y-auto scrollbar-none">
+                  {recent.map((r) => (
+                    <li key={r.sample.id} className="flex items-center gap-3 px-4 py-3">
+                      <span className="hidden sm:grid size-9 shrink-0 place-items-center rounded-xl bg-[#fbe7ec] text-[#8e2440]">
+                        <Wine className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-stone-900 truncate">{wineName(r.sample)}</p>
+                        <p className="text-xs text-stone-500 truncate">
+                          {[
+                            r.sample.winery,
+                            r.sample.vintage,
+                            showCode && r.sample.code ? `#${r.sample.code}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || 'Sin datos de bodega'}
+                        </p>
+                      </div>
+                      {r.status === 'done' ? (
+                        <ScoreValue total={r.total} className="text-lg" />
+                      ) : (
+                        <StatusChip status={r.status} done={r.done} compact />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `¿Eliminar «${wineName(r.sample)}»? Se borrarán sus puntuaciones.`,
+                            )
+                          ) {
+                            void deleteSample(r.sample.id)
+                          }
+                        }}
+                        className="size-9 shrink-0 grid place-items-center rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50"
+                        aria-label={`Eliminar ${wineName(r.sample)}`}
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
           </div>
         </div>
-      </header>
-
-      <div className="px-4 sm:px-6 -mt-4 pb-8 max-w-3xl mx-auto w-full space-y-5">
-        <form
-          onSubmit={onSubmit}
-          className="rounded-3xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-6 space-y-4"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Código / nº muestra *" htmlFor="code">
-              <input
-                id="code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="Ej. 9653"
-                className="field"
-                inputMode="numeric"
-              />
-            </Field>
-            <Field label="Nombre del vino" htmlFor="name">
-              <input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ej. Tinto reserva"
-                className="field"
-              />
-            </Field>
-            <Field label="Categoría" htmlFor="category">
-              <input
-                id="category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="Ej. Vinos Tranquilos"
-                className="field"
-                list="wine-categories"
-              />
-              <datalist id="wine-categories">
-                <option value="Vinos Tranquilos" />
-                <option value="Espumosos" />
-                <option value="Generosos" />
-                <option value="Dulces" />
-                <option value="Rosados" />
-              </datalist>
-            </Field>
-            <Field label="Bodega / Empresa" htmlFor="winery">
-              <input
-                id="winery"
-                value={winery}
-                onChange={(e) => setWinery(e.target.value)}
-                placeholder="Ej. Bodegas del Condado"
-                className="field"
-              />
-            </Field>
-            <Field label="Variedad" htmlFor="variety">
-              <input
-                id="variety"
-                value={variety}
-                onChange={(e) => setVariety(e.target.value)}
-                placeholder="Tempranillo…"
-                className="field"
-              />
-            </Field>
-            <Field label="Añada" htmlFor="vintage">
-              <input
-                id="vintage"
-                value={vintage}
-                onChange={(e) => setVintage(e.target.value)}
-                placeholder="2024"
-                className="field"
-                inputMode="numeric"
-              />
-            </Field>
-          </div>
-          <Field label="Notas internas" htmlFor="notes">
-            <textarea
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={2}
-              className="field resize-none"
-              placeholder="Observaciones opcionales del registro"
-            />
-          </Field>
-
-          {error && (
-            <p className="text-sm text-rose-600 font-medium">{error}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#1a432e] text-white px-5 py-3 text-sm font-bold hover:brightness-110 disabled:opacity-60"
-          >
-            <Plus className="size-4" />
-            Añadir muestra
-          </button>
-        </form>
-
-        <section>
-          <h2 className="text-sm font-bold text-stone-500 uppercase tracking-wider mb-3">
-            Listado ({samples.length})
-          </h2>
-          <ul className="space-y-2">
-            {samples.map((s) => {
-              const scored = getScoreForSample(s.id)
-              return (
-                <li
-                  key={s.id}
-                  className="rounded-2xl bg-white border border-stone-200/70 px-4 py-3 flex items-center gap-3"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-stone-900">
-                      Muestra {s.code}
-                      {s.name ? (
-                        <span className="font-semibold text-stone-600">
-                          {' '}
-                          · {s.name}
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="text-xs text-stone-500 truncate">
-                      {[s.winery, s.category, s.variety, s.vintage]
-                        .filter(Boolean)
-                        .join(' · ') || 'Sin categoría'}
-                      {scored?.completed
-                        ? ` · ${scored.total} pts`
-                        : scored
-                          ? ' · En curso'
-                          : ' · Pendiente'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `¿Eliminar la muestra ${s.code}? Se borrarán sus puntuaciones.`,
-                        )
-                      ) {
-                        void deleteSample(s.id)
-                      }
-                    }}
-                    className="size-9 grid place-items-center rounded-xl text-rose-500 hover:bg-rose-50"
-                    aria-label={`Eliminar ${s.code}`}
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
-              )
-            })}
-            {samples.length === 0 && (
-              <li className="text-sm text-stone-400 text-center py-8">
-                Aún no hay muestras registradas.
-              </li>
-            )}
-          </ul>
-        </section>
-      </div>
+      </PageBody>
     </div>
   )
 }
@@ -233,18 +346,51 @@ export function RegistrarMuestras() {
 function Field({
   label,
   htmlFor,
+  required,
+  hint,
+  className = '',
   children,
 }: {
   label: string
-  htmlFor: string
-  children: React.ReactNode
+  htmlFor?: string
+  required?: boolean
+  hint?: string
+  className?: string
+  children: ReactNode
 }) {
   return (
-    <label className="block space-y-1.5" htmlFor={htmlFor}>
-      <span className="text-xs font-semibold text-stone-500 uppercase tracking-wide">
+    <div className={`min-w-0 space-y-1.5 ${className}`}>
+      <label htmlFor={htmlFor} className="flex items-center gap-1.5 text-sm font-bold text-stone-700">
         {label}
-      </span>
+        {required && <span className="text-[#b33a2e]">*</span>}
+        {hint && <span className="text-xs font-medium text-stone-400">· {hint}</span>}
+      </label>
       {children}
-    </label>
+    </div>
+  )
+}
+
+function Choice({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-full px-3.5 py-2 text-sm font-semibold border transition ${
+        active
+          ? 'bg-brand border-brand text-white shadow-sm'
+          : 'bg-white border-stone-200 text-stone-600 hover:border-stone-300'
+      }`}
+    >
+      {children}
+    </button>
   )
 }

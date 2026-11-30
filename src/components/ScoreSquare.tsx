@@ -29,9 +29,9 @@ export function ScoreSquare({
           type="button"
           onClick={onSelect}
           aria-pressed={selected}
-          className={`border-2 font-black tabular-nums leading-none
+          className={`border-2 tabular-nums leading-none
             transition-colors duration-100 active:scale-95 touch-manipulation
-            ${wide ? 'rounded-xl' : 'rounded-[22%]'}
+            ${wide ? 'rounded-xl font-black' : 'rounded-[22%] font-bold'}
             ${selected ? TONE_ACTIVE[tone] : TONE_IDLE[tone]}`}
           style={
             wide
@@ -43,7 +43,7 @@ export function ScoreSquare({
               : {
                   width: 'min(100cqw, 130cqh)',
                   height: '100cqmin',
-                  fontSize: 'clamp(0.8rem, 42cqmin, 2rem)',
+                  fontSize: 'clamp(0.75rem, 33cqmin, 1.6rem)',
                 }
           }
         >

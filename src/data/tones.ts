@@ -2,20 +2,20 @@ import type { QualityTone } from './criteria'
 
 /** Tono suave en reposo (el color vivo queda para el pulsado) */
 export const TONE_IDLE: Record<QualityTone, string> = {
-  excelente: 'bg-[#c9eed8] text-[#0f4f2e] border-[#a4e0bd]',
-  muy_bueno: 'bg-[#dcf0bf] text-[#34590f] border-[#c3e496]',
-  bueno: 'bg-[#ffeeb0] text-[#6b4e00] border-[#f8dd7c]',
-  adecuado: 'bg-[#ffd9bd] text-[#7f360a] border-[#fcbf92]',
-  insuficiente: 'bg-[#ffcfd4] text-[#8a1822] border-[#f9adb5]',
+  excelente: 'bg-[#f0faf4] text-[#2c6448] border-[#d9f0e2]',
+  muy_bueno: 'bg-[#f4faeb] text-[#4a6b26] border-[#e2f0cf]',
+  bueno: 'bg-[#fffae8] text-[#7d6418] border-[#f8ecc2]',
+  adecuado: 'bg-[#fff4ec] text-[#8c4d22] border-[#fbe1cf]',
+  insuficiente: 'bg-[#fff1f2] text-[#93353e] border-[#f9d8db]',
 }
 
-/** Color vivo al pulsar */
+/** Color al pulsar (algo más sobrio que el vivo puro) */
 export const TONE_ACTIVE: Record<QualityTone, string> = {
-  excelente: 'bg-[#1f9d5c] text-white border-[#1f9d5c] shadow-md',
-  muy_bueno: 'bg-[#76b82a] text-white border-[#76b82a] shadow-md',
-  bueno: 'bg-[#f2b705] text-[#3b2a00] border-[#f2b705] shadow-md',
-  adecuado: 'bg-[#f57c22] text-white border-[#f57c22] shadow-md',
-  insuficiente: 'bg-[#e5394a] text-white border-[#e5394a] shadow-md',
+  excelente: 'bg-[#3c9a69] text-white border-[#3c9a69] shadow-md',
+  muy_bueno: 'bg-[#8ab456] text-white border-[#8ab456] shadow-md',
+  bueno: 'bg-[#e6bd45] text-[#3b2a00] border-[#e6bd45] shadow-md',
+  adecuado: 'bg-[#e58e4f] text-white border-[#e58e4f] shadow-md',
+  insuficiente: 'bg-[#d95963] text-white border-[#d95963] shadow-md',
 }
 
 /** Cabeceras de calidad: fondo pastel y letra oscura de su color */

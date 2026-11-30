@@ -3,9 +3,28 @@
 
 @theme {
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-  --color-brand: #1a432e;
-  --color-brand-soft: #243f32;
   --color-surface: #f3f4f2;
+}
+
+/* Color corporativo: lo sobrescribe applyTheme() según Configuración */
+:root {
+  --brand: #1a432e;
+  --brand-light: #1f5038;
+  --brand-dark: #12301f;
+  --brand-accent: #9fd4b4;
+  --brand-muted: #cdebd8;
+  --brand-soft: #f0f7f2;
+  --brand-focus: #2f9e5f;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-light: var(--brand-light);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-focus: var(--brand-focus);
 }
 
 html,
@@ -47,8 +66,8 @@ body {
 }
 
 .field:focus {
-  border-color: #1a432e;
-  box-shadow: 0 0 0 3px rgb(26 67 46 / 0.12);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent);
   background: #fff;
 }
 
@@ -61,22 +80,69 @@ body {
   color: #78716c;
 }
 
+/* Desplazamiento sin barra visible */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Ficha: bloquea scroll del body mientras está montada */
 .ficha-screen {
   overscroll-behavior: none;
   touch-action: manipulation;
 }
 
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modal-pop {
+  animation: modal-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes pro-wine-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(142 36 64 / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(142 36 64 / 0);
+  }
+}
+
+.pro-wine-pulse {
+  animation: pro-wine-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pro-wine-pulse {
+    animation: none;
+  }
+}
+
+/* Ficha: formato escritorio solo en horizontal; tablets en vertical usan el de móvil */
+@custom-variant desk (@media (min-width: 768px) and (orientation: landscape));
+
 /* Grabar puntuación listo: latido verde hasta que se pulsa */
 @keyframes save-ready-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(63 212 127 / 0.55);
+    box-shadow: 0 0 0 0 rgb(21 128 61 / 0.55);
     filter: brightness(1);
   }
   50% {
-    box-shadow: 0 0 0 7px rgb(63 212 127 / 0);
-    filter: brightness(1.08);
+    box-shadow: 0 0 0 7px rgb(21 128 61 / 0);
+    filter: brightness(1.15);
   }
 }
 

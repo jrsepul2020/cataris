@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { NextWineModal, SavedModal } from '../components/SaveFlowModals'
+import { ChevronLeft, Home, ChevronRight, RotateCcw, StickyNote } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import {
   CATEGORIES,
@@ -8,15 +9,17 @@ import {
   calcCompleted,
   calcTotal,
   getMedal,
+  medalLabel,
 } from '../data/criteria'
 import { CriteriaSection } from '../components/CriteriaSection'
 import { ScoringGrid } from '../components/ScoringGrid'
 import { FichaSidebar } from '../components/FichaSidebar'
-import { NotesFab, NotesSheet } from '../components/NotesSheet'
-import { MedalBadge } from '../components/MedalBadge'
+import { NotesSheet } from '../components/NotesSheet'
+import { medalTextClass } from '../components/MedalBadge'
 import { SaveScoreButton } from '../components/SaveScoreButton'
 import { TOTAL_SCORE_COLOR } from '../data/tones'
 import type { CriterionId, ScoreMap } from '../types'
+import { wineName as getWineName } from '../lib/useSampleRows'
 
 const SAVED_SIGS_KEY = 'cataris_v2_saved_sigs'
 
@@ -54,6 +57,8 @@ export function FichaCata() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [savedSigs, setSavedSigs] = useState<Record<string, string>>(readSavedSigs)
+  const [flow, setFlow] = useState<null | 'saved' | 'next'>(null)
+  const navigate = useNavigate()
 
   const sample = samples[index]
   const score = sample ? getScoreForSample(sample.id) : undefined
@@ -70,6 +75,16 @@ export function FichaCata() {
   const goPrev = () => setIndex((i) => Math.max(0, i - 1))
   const goNext = () => setIndex((i) => Math.min(samples.length - 1, i + 1))
 
+  /** Siguiente muestra sin completar a partir de la actual (da la vuelta al final) */
+  const nextPendingIndex = (() => {
+    for (let step = 1; step < samples.length; step++) {
+      const i = (index + step) % samples.length
+      const c = getScoreForSample(samples[i].id)?.criteria ?? {}
+      if (calcCompleted(c) < TOTAL_CRITERIA) return i
+    }
+    return -1
+  })()
+
   async function handleSave() {
     if (!sample || done !== TOTAL_CRITERIA) return
     setSaving(true)
@@ -80,6 +95,7 @@ export function FichaCata() {
       localStorage.setItem(SAVED_SIGS_KEY, JSON.stringify(next))
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
+      setFlow('saved')
     } finally {
       setSaving(false)
     }
@@ -100,8 +116,8 @@ export function FichaCata() {
             Registra muestras con nombre y bodega para empezar a catar.
           </p>
           <Link
-            to="/muestras"
-            className="mt-5 inline-flex rounded-xl bg-[#1a432e] text-white px-4 py-2.5 text-sm font-semibold"
+            to="/registrar"
+            className="mt-5 inline-flex rounded-xl bg-brand text-white px-4 py-2.5 text-sm font-semibold"
           >
             Registrar muestras
           </Link>
@@ -110,27 +126,31 @@ export function FichaCata() {
     )
   }
 
-  const wineName = sample.name?.trim() || `Muestra ${sample.code}`
+  const wineName = getWineName(sample)
 
   return (
     <div className="ficha-screen flex flex-col h-full max-h-full overflow-hidden bg-[#eef0ed]">
-      <header className="shrink-0 bg-[#1a432e] text-white px-2 sm:px-4 py-1.5 md:py-2">
+      <header className="shrink-0 bg-brand text-white px-2 sm:px-4 py-1.5 md:py-2">
         <div className="flex items-center gap-1 sm:gap-2">
           <Link
             to="/"
-            className="size-9 md:size-10 shrink-0 grid place-items-center rounded-xl hover:bg-white/10"
-            aria-label="Volver al panel"
+            className="h-9 md:h-10 min-w-9 shrink-0 inline-flex items-center justify-center gap-2 rounded-xl px-1.5 md:px-3 text-sm font-semibold text-brand-muted hover:bg-white/10 hover:text-white"
+            aria-label="Ir al panel principal"
+            title="Panel principal"
           >
-            <ArrowLeft className="size-5" />
+            <Home className="size-5" />
+            <span className="hidden lg:inline">Panel</span>
           </Link>
+          <span className="h-7 w-px shrink-0 bg-white/15 mx-0.5 md:mx-2" aria-hidden />
           <button
             type="button"
             disabled={!canPrev}
             onClick={goPrev}
-            className="size-10 md:size-12 shrink-0 grid place-items-center rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-25"
+            className="h-10 md:h-12 min-w-10 shrink-0 inline-flex items-center justify-center gap-1 rounded-xl bg-white/10 md:pl-2 md:pr-4 text-sm font-bold hover:bg-white/20 disabled:opacity-25"
             aria-label="Muestra anterior"
           >
-            <ChevronLeft className="size-6 md:size-7" />
+            <ChevronLeft className="size-6" />
+            <span className="hidden md:inline">Anterior</span>
           </button>
           <div className="flex-1 min-w-0 text-center px-1">
             <h1 className="text-base sm:text-xl md:text-2xl xl:text-3xl font-black leading-tight truncate">
@@ -138,36 +158,39 @@ export function FichaCata() {
             </h1>
             <p className="text-xs md:text-sm font-semibold text-[#bfe3c9] truncate">
               {sample.winery?.trim() || 'Bodega sin indicar'}
+              <span className="text-white/45 tabular-nums">
+                {' · '}
+                {index + 1}/{samples.length}
+              </span>
             </p>
           </div>
           <button
             type="button"
             disabled={!canNext}
             onClick={goNext}
-            className="size-10 md:size-12 shrink-0 grid place-items-center rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-25"
+            className="h-10 md:h-12 min-w-10 shrink-0 inline-flex items-center justify-center gap-1 rounded-xl bg-white/10 md:pl-4 md:pr-2 text-sm font-bold hover:bg-white/20 disabled:opacity-25"
             aria-label="Muestra siguiente"
           >
-            <ChevronRight className="size-6 md:size-7" />
+            <span className="hidden md:inline">Siguiente</span>
+            <ChevronRight className="size-6" />
           </button>
-          <div className="md:hidden shrink-0 min-w-11 rounded-xl bg-white px-1.5 py-1 text-center">
-            <p
-              className={`text-xl font-black tabular-nums leading-none ${
-                total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'
-              }`}
-            >
-              {total}
-            </p>
-            <p className="text-[9px] font-bold text-stone-400 tabular-nums">
-              {done}/{TOTAL_CRITERIA}
-            </p>
-          </div>
-          <div className="hidden md:block size-10 shrink-0" aria-hidden />
+          <button
+            type="button"
+            onClick={handleReset}
+            className="desk:hidden size-9 sm:size-11 shrink-0 grid place-items-center rounded-xl text-[#ffb3ba] hover:bg-white/10"
+            aria-label="Reiniciar puntuación"
+            title="Reiniciar puntuación"
+          >
+            <RotateCcw className="size-4.5 sm:size-5" />
+          </button>
+          <span className="hidden desk:block h-7 w-px shrink-0 bg-white/15 mx-2" aria-hidden />
+          <div className="hidden desk:block w-10 lg:w-[5.5rem] shrink-0" aria-hidden />
         </div>
       </header>
 
-      {/* —— Tablet / escritorio: ficha 65 % · barra lateral 35 % —— */}
-      <div className="hidden md:flex flex-1 min-h-0 gap-3 p-3 overflow-hidden">
-        <div className="basis-[65%] grow-0 shrink-0 min-w-0 min-h-0">
+      {/* —— Horizontal (tablet / escritorio): ficha 58 % · barra lateral 42 % —— */}
+      <div className="hidden desk:flex flex-1 min-h-0 gap-3 p-3 overflow-hidden">
+        <div className="basis-[58%] grow-0 shrink-0 min-w-0 min-h-0">
           <ScoringGrid
             scores={criteria}
             onScore={(id, value) => void setCriterion(sample.id, id, value)}
@@ -180,6 +203,7 @@ export function FichaCata() {
             notes={notes}
             thresholds={settings.medalThresholds}
             showMedal={settings.showMedal}
+            showCode={settings.showCode}
             index={index}
             totalSamples={samples.length}
             saving={saving}
@@ -192,8 +216,8 @@ export function FichaCata() {
         </div>
       </div>
 
-      {/* —— Móvil —— */}
-      <div className="md:hidden flex-1 min-h-0 flex flex-col gap-1.5 p-1 overflow-hidden">
+      {/* —— Móvil y tablet en vertical —— */}
+      <div className="desk:hidden flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-3 p-1 sm:p-3 overflow-hidden">
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl bg-white border border-stone-200/70">
           {CATEGORIES.map((cat) => (
             <div
@@ -212,37 +236,80 @@ export function FichaCata() {
           ))}
         </div>
 
-        <div className="shrink-0 flex items-center gap-1.5">
-          <NotesFab
-            hasNotes={Boolean(notes.trim())}
-            onOpen={() => setNotesOpen(true)}
-            iconOnly
-            className="shrink-0 h-11! shadow-none! border border-stone-200"
-          />
-          {settings.showMedal && <MedalBadge medal={medal} compact inline />}
+        <div className="shrink-0 flex items-stretch gap-1.5 rounded-xl bg-white border border-stone-200/70 p-1.5 shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.15)]"
+          style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        >
+          <div className="shrink-0 w-[4.75rem] sm:w-28 rounded-lg bg-[#fff5f3] border-2 border-[#f3cfc9] flex flex-col items-center justify-center py-1">
+            <span
+              className={`text-[1.9rem] sm:text-5xl font-black tabular-nums leading-none ${
+                total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'
+              }`}
+            >
+              {total}
+            </span>
+            <span
+              className={`mt-0.5 text-[10px] sm:text-xs font-extrabold uppercase tracking-wide tabular-nums leading-none ${
+                settings.showMedal && done === TOTAL_CRITERIA
+                  ? medalTextClass(medal)
+                  : 'text-stone-400'
+              }`}
+            >
+              {settings.showMedal && done === TOTAL_CRITERIA
+                ? medalLabel(medal)
+                : `${done}/${TOTAL_CRITERIA}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotesOpen(true)}
+            className="relative shrink-0 w-[4.25rem] sm:w-28 rounded-lg bg-[#fff1d6] border-2 border-[#f6d48f] text-[#8a5410] flex flex-col items-center justify-center gap-0.5 active:scale-95 transition"
+            aria-label="Notas de cata"
+          >
+            <StickyNote className="size-5 sm:size-6" />
+            <span className="text-[11px] sm:text-sm font-extrabold">Notas</span>
+            {notes.trim() && (
+              <span className="absolute top-1 right-1 size-2.5 rounded-full bg-[#e07b00] ring-2 ring-[#fff1d6]" />
+            )}
+          </button>
           <SaveScoreButton
             done={done}
             saving={saving}
             saved={saved}
             pending={pending}
             onSave={() => void handleSave()}
-            className="flex-1 min-w-0 h-11 px-2 text-xs"
+            className="flex-1 min-w-0 min-h-14 sm:min-h-20 px-2 text-xs sm:text-lg leading-tight"
           />
-          <button
-            type="button"
-            onClick={handleReset}
-            className="size-11 shrink-0 grid place-items-center rounded-xl bg-[#ffd9dc] text-[#a8262f]"
-            aria-label="Reiniciar puntuación"
-          >
-            <RotateCcw className="size-4" />
-          </button>
         </div>
       </div>
+
+      {flow === 'saved' && (
+        <SavedModal
+          wine={wineName}
+          total={total}
+          medalLabel={settings.showMedal ? medalLabel(medal) : undefined}
+          hasNext={nextPendingIndex >= 0}
+          onNext={() => setFlow('next')}
+          onExit={() => navigate('/')}
+          onClose={() => setFlow(null)}
+        />
+      )}
+      {flow === 'next' && nextPendingIndex >= 0 && (
+        <NextWineModal
+          sample={samples[nextPendingIndex]}
+          showCode={settings.showCode}
+          position={`${nextPendingIndex + 1} de ${samples.length}`}
+          onStart={() => {
+            setIndex(nextPendingIndex)
+            setFlow(null)
+          }}
+          onClose={() => setFlow(null)}
+        />
+      )}
 
       <NotesSheet
         open={notesOpen}
         initialValue={notes}
-        sampleCode={sample.code}
+        title={wineName}
         onClose={() => setNotesOpen(false)}
         onSave={(value) => void setNotes(sample.id, value)}
       />
