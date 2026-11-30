@@ -8,6 +8,7 @@ import { THEMES, applyTheme, type ThemeId } from '../data/themes'
 import { localStore } from '../lib/storage'
 import { AppLogo, resizeLogo } from '../components/AppLogo'
 import { proApi } from '../lib/proTasting'
+import { appVersionLine } from '../lib/version'
 import type { MedalThresholds } from '../types'
 
 export function Configuracion() {
@@ -400,6 +401,7 @@ export function Configuracion() {
             Sin Supabase, puntuaciones y notas permanecen en este navegador.
           </p>
         )}
+        <p className="text-center text-[11px] text-stone-400 tabular-nums">{appVersionLine()}</p>
       </div>
     </div>
   )

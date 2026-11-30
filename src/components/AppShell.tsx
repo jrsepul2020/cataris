@@ -13,6 +13,7 @@ import { AppLogo } from './AppLogo'
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { lockApp } from '../lib/appUnlock'
+import { appVersionLine } from '../lib/version'
 
 interface NavItem {
   to: string
@@ -118,6 +119,7 @@ export function AppShell() {
               <p className="text-[11px] text-stone-400 leading-relaxed">
                 PWA · Android · iOS · escritorio
               </p>
+              <p className="text-[10px] text-stone-400 tabular-nums">{appVersionLine()}</p>
             </div>
           </aside>
         )}

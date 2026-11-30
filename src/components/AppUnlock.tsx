@@ -3,6 +3,7 @@ import { Shield } from 'lucide-react'
 import { unlockApp } from '../lib/appUnlock'
 import { proApi } from '../lib/proTasting'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { appVersionLine } from '../lib/version'
 
 export function AppUnlock({ onUnlocked }: { onUnlocked: () => void }) {
   const [pin, setPin] = useState('')
@@ -27,7 +28,10 @@ export function AppUnlock({ onUnlocked }: { onUnlocked: () => void }) {
       onUnlocked()
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error'
-      setError(msg === 'PIN_INVALID' || msg === 'PIN_REQUIRED' ? 'PIN incorrecto.' : msg)
+      if (msg === 'PIN_INVALID' || msg === 'PIN_REQUIRED') setError('PIN incorrecto.')
+      else if (/pro_verify_pin|schema cache|Could not find/i.test(msg)) {
+        setError('Falta ejecutar migration_pro_app_gate.sql en Supabase.')
+      } else setError(msg)
     } finally {
       setBusy(false)
     }
@@ -82,6 +86,10 @@ export function AppUnlock({ onUnlocked }: { onUnlocked: () => void }) {
         >
           {busy ? 'Comprobando…' : 'Entrar'}
         </button>
+
+        <p className="text-center text-[11px] text-stone-400 tabular-nums">
+          {appVersionLine()}
+        </p>
       </form>
     </div>
   )
