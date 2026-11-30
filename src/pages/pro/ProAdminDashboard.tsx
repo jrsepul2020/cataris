@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  Ban,
   Check,
   Copy,
   Link2,
   Lock,
+  Plus,
   RefreshCw,
-  Ban,
 } from 'lucide-react'
 import {
   adminLink,
@@ -28,6 +29,7 @@ export function ProAdminDashboard() {
   const [links, setLinks] = useState<IssuedLinks>({})
   const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState('')
+  const [newName, setNewName] = useState('')
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -134,6 +136,38 @@ export function ProAdminDashboard() {
         delete next[participantId]
         return next
       })
+      await load()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function addTaster() {
+    const name = newName.trim()
+    if (!name) return
+    setBusy('add')
+    try {
+      const res = await proApi.addParticipant(adminToken, name)
+      setLinks((prev) => ({ ...prev, [res.participant_id]: res.access_token }))
+      if (view) {
+        const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
+        const parsed = raw ? JSON.parse(raw) : { admin_token: adminToken, participants: [] }
+        const parts = Array.isArray(parsed.participants) ? parsed.participants : []
+        sessionStorage.setItem(
+          `pro_admin_${view.tasting_id}`,
+          JSON.stringify({
+            ...parsed,
+            admin_token: adminToken,
+            participants: [
+              ...parts,
+              { id: res.participant_id, access_token: res.access_token, display_name: res.display_name },
+            ],
+          }),
+        )
+      }
+      setNewName('')
       await load()
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
@@ -259,10 +293,35 @@ export function ProAdminDashboard() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5">
         {/* Catadores */}
         <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-stone-100">
+          <div className="px-5 py-4 border-b border-stone-100 space-y-3">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
               Catadores y enlaces
             </h2>
+            {view.status === 'open' && (
+              <div className="flex gap-2">
+                <input
+                  className="field flex-1"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Nombre del nuevo catador"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void addTaster()
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={!!busy || !newName.trim()}
+                  onClick={() => void addTaster()}
+                  className="inline-flex items-center gap-1 rounded-xl bg-brand px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
+                >
+                  <Plus className="size-3.5" />
+                  Añadir
+                </button>
+              </div>
+            )}
           </div>
           <ul className="divide-y divide-stone-100">
             {view.participants.map((p) => {

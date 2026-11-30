@@ -1,20 +1,21 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Shield } from 'lucide-react'
+import { ArrowLeft, Plus, Shield, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
-import { adminLink, participantLink, proApi } from '../../lib/proTasting'
+import { participantLink, proApi } from '../../lib/proTasting'
 import { wineName } from '../../lib/useSampleRows'
 import { isSupabaseConfigured } from '../../lib/supabase'
 
-const DEFAULT_NAMES = ['Catador 1', 'Catador 2', 'Catador 3']
+const MAX_TASTERS = 50
+const MAX_WINES = 30
 
 export function ProAdminCreate() {
   const { samples } = useApp()
   const navigate = useNavigate()
   const [name, setName] = useState('Concurso Privado CATARIS')
-  const [bootstrap, setBootstrap] = useState('')
+  const [pin, setPin] = useState('')
   const [selected, setSelected] = useState<string[]>([])
-  const [names, setNames] = useState(DEFAULT_NAMES)
+  const [names, setNames] = useState(['Catador 1', 'Catador 2', 'Catador 3'])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -26,7 +27,7 @@ export function ProAdminCreate() {
   function toggle(id: string) {
     setSelected((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id)
-      if (prev.length >= 3) return prev
+      if (prev.length >= MAX_WINES) return prev
       return [...prev, id]
     })
   }
@@ -38,23 +39,26 @@ export function ProAdminCreate() {
       setError('Supabase no está configurado.')
       return
     }
-    if (selected.length !== 3) {
-      setError('Selecciona exactamente 3 vinos ya registrados.')
+    if (!/^\d{4}$/.test(pin)) {
+      setError('El PIN debe tener 4 dígitos.')
       return
     }
-    if (names.some((n) => !n.trim())) {
-      setError('Los tres nombres de catador son obligatorios.')
+    if (selected.length < 1) {
+      setError('Selecciona al menos un vino ya registrado.')
+      return
+    }
+    if (names.length < 1 || names.some((n) => !n.trim())) {
+      setError('Indica el nombre de cada catador.')
       return
     }
     setSaving(true)
     try {
       const created = await proApi.createTasting({
-        bootstrapSecret: bootstrap,
+        pin,
         name: name.trim(),
         sampleIds: selected,
         participantNames: names.map((n) => n.trim()),
       })
-      // Guardar tokens emitidos una sola vez (el hash ya está en servidor)
       sessionStorage.setItem(
         `pro_admin_${created.tasting_id}`,
         JSON.stringify({
@@ -66,8 +70,8 @@ export function ProAdminCreate() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error'
       setError(
-        msg === 'BOOTSTRAP_INVALID' || msg === 'BOOTSTRAP_REQUIRED'
-          ? 'Secreto de arranque incorrecto.'
+        msg === 'PIN_INVALID' || msg === 'PIN_REQUIRED'
+          ? 'PIN incorrecto.'
           : msg,
       )
     } finally {
@@ -92,7 +96,7 @@ export function ProAdminCreate() {
             </p>
             <h1 className="mt-1 text-2xl font-black">Nueva cata privada</h1>
             <p className="mt-1 text-sm text-brand-muted/90">
-              3 catadores · 3 vinos existentes · enlaces por WhatsApp
+              Catadores y vinos a tu medida · enlaces cortos por WhatsApp
             </p>
           </div>
         </div>
@@ -111,29 +115,29 @@ export function ProAdminCreate() {
             <span className="label">Nombre</span>
             <input className="field" value={name} onChange={(e) => setName(e.target.value)} required />
           </label>
-          <label className="block space-y-1.5">
-            <span className="label">Secreto de arranque</span>
+          <label className="block space-y-1.5 max-w-[10rem]">
+            <span className="label">PIN (4 dígitos)</span>
             <input
-              className="field"
-              type="password"
-              value={bootstrap}
-              onChange={(e) => setBootstrap(e.target.value)}
-              placeholder="Definido en la migración SQL"
+              className="field text-center text-xl font-black tracking-[0.35em] tabular-nums"
+              inputMode="numeric"
+              pattern="\d{4}"
+              maxLength={4}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="••••"
               required
               autoComplete="off"
             />
-            <span className="text-[11px] text-stone-400">
-              Por defecto en la migración: cataris-pro-bootstrap-2026
-            </span>
+            <span className="text-[11px] text-stone-400">Por defecto: 2468</span>
           </label>
         </section>
 
         <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-3 shadow-sm">
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-            Vinos ({selected.length}/3)
+            Vinos ({selected.length}/{MAX_WINES})
           </h2>
           <p className="text-xs text-stone-500">
-            Elige tres muestras ya registradas. No se duplican.
+            Elige las muestras ya registradas. No se duplican.
           </p>
           <ul className="divide-y divide-stone-100 max-h-80 overflow-y-auto rounded-xl border border-stone-100">
             {sorted.map((s) => {
@@ -168,22 +172,44 @@ export function ProAdminCreate() {
         </section>
 
         <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-3 shadow-sm">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-            Catadores
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+              Catadores ({names.length})
+            </h2>
+            <button
+              type="button"
+              disabled={names.length >= MAX_TASTERS}
+              onClick={() =>
+                setNames((prev) => [...prev, `Catador ${prev.length + 1}`])
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+            >
+              <Plus className="size-3.5" />
+              Añadir
+            </button>
+          </div>
+          <div className="space-y-2">
             {names.map((n, i) => (
-              <label key={i} className="block space-y-1.5">
-                <span className="label">Catador {i + 1}</span>
+              <div key={i} className="flex gap-2">
                 <input
-                  className="field"
+                  className="field flex-1"
                   value={n}
                   onChange={(e) =>
                     setNames((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))
                   }
+                  placeholder={`Catador ${i + 1}`}
                   required
                 />
-              </label>
+                <button
+                  type="button"
+                  disabled={names.length <= 1}
+                  onClick={() => setNames((prev) => prev.filter((_, j) => j !== i))}
+                  className="size-11 shrink-0 grid place-items-center rounded-xl border border-stone-200 text-stone-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30"
+                  aria-label={`Quitar catador ${i + 1}`}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
             ))}
           </div>
         </section>
@@ -203,9 +229,7 @@ export function ProAdminCreate() {
         </button>
 
         <p className="text-[11px] text-stone-400 leading-relaxed">
-          Tras crear, se mostrará el enlace de administración y los tres enlaces de catador.
-          Guárdalos: los tokens solo se muestran en claro en ese momento.
-          Ejemplo de enlace: {participantLink('…')} · Admin: {adminLink('…')}
+          Los enlaces serán cortos, p. ej. {participantLink('K7mQ2nXp9Ra')}
         </p>
       </form>
     </div>

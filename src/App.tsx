@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppProvider } from './context/AppContext'
 import { AppShell } from './components/AppShell'
+import { AppUnlock } from './components/AppUnlock'
+import { isAppUnlocked } from './lib/appUnlock'
 import { Dashboard } from './pages/Dashboard'
 import { FichaCata } from './pages/FichaCata'
 import { Catas } from './pages/Catas'
@@ -13,29 +16,42 @@ import { ProFichaCata } from './pages/pro/ProFichaCata'
 import { ProAdminCreate } from './pages/pro/ProAdminCreate'
 import { ProAdminDashboard } from './pages/pro/ProAdminDashboard'
 
-export default function App() {
+/** Zona de organización: PIN + datos. Los enlaces /cata/:token quedan fuera. */
+function OrganizationApp() {
+  const [unlocked, setUnlocked] = useState(() => isAppUnlocked())
+
+  if (!unlocked) {
+    return <AppUnlock onUnlocked={() => setUnlocked(true)} />
+  }
+
   return (
     <AppProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* CATARIS PRO — catador: sin menú de la app clásica */}
-          <Route path="cata/:token" element={<ProCataPanel />} />
-          <Route path="cata/:token/ficha/:sampleId" element={<ProFichaCata />} />
-          <Route path="pro/admin/:adminToken" element={<ProAdminDashboard />} />
-
-          <Route element={<AppShell />}>
-            <Route index element={<Dashboard />} />
-            <Route path="ficha" element={<FichaCata />} />
-            <Route path="catas" element={<Catas />} />
-            <Route path="muestras" element={<Muestras />} />
-            <Route path="analisis" element={<Analisis />} />
-            <Route path="registrar" element={<RegistrarMuestras />} />
-            <Route path="configuracion" element={<Configuracion />} />
-            <Route path="pro" element={<ProAdminCreate />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<Dashboard />} />
+          <Route path="ficha" element={<FichaCata />} />
+          <Route path="catas" element={<Catas />} />
+          <Route path="muestras" element={<Muestras />} />
+          <Route path="analisis" element={<Analisis />} />
+          <Route path="registrar" element={<RegistrarMuestras />} />
+          <Route path="configuracion" element={<Configuracion />} />
+          <Route path="pro" element={<ProAdminCreate />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
     </AppProvider>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="cata/:token" element={<ProCataPanel />} />
+        <Route path="cata/:token/ficha/:sampleId" element={<ProFichaCata />} />
+        <Route path="pro/admin/:adminToken" element={<ProAdminDashboard />} />
+        <Route path="*" element={<OrganizationApp />} />
+      </Routes>
+    </BrowserRouter>
   )
 }

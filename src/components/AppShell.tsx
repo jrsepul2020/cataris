@@ -12,6 +12,7 @@ import {
 import { AppLogo } from './AppLogo'
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { lockApp } from '../lib/appUnlock'
 
 interface NavItem {
   to: string
@@ -103,9 +104,21 @@ export function AppShell() {
                 </NavLink>
               ))}
             </nav>
-            <p className="p-6 text-[11px] text-stone-400 leading-relaxed">
-              PWA · Android · iOS · escritorio
-            </p>
+            <div className="p-6 space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  lockApp()
+                  window.location.assign('/')
+                }}
+                className="text-xs font-bold text-stone-500 hover:text-stone-800"
+              >
+                Bloquear panel (PIN)
+              </button>
+              <p className="text-[11px] text-stone-400 leading-relaxed">
+                PWA · Android · iOS · escritorio
+              </p>
+            </div>
           </aside>
         )}
 

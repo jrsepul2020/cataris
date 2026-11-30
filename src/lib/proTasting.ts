@@ -69,7 +69,7 @@ export interface ProCreateResult {
 
 function rpcError(error: { message: string } | null): never {
   const msg = error?.message ?? 'Error desconocido'
-  const code = msg.match(/TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND/)?.[0]
+  const code = msg.match(/TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED/)?.[0]
   throw new Error(code ?? msg)
 }
 
@@ -108,13 +108,13 @@ export function wineLabel(w: Pick<ProWine, 'name' | 'code'>): string {
 
 export const proApi = {
   createTasting(input: {
-    bootstrapSecret: string
+    pin: string
     name: string
     sampleIds: string[]
     participantNames: string[]
   }) {
     return rpc<ProCreateResult>('pro_create_tasting', {
-      p_bootstrap_secret: input.bootstrapSecret,
+      p_pin: input.pin,
       p_name: input.name,
       p_sample_ids: input.sampleIds,
       p_participant_names: input.participantNames,
@@ -173,6 +173,30 @@ export const proApi = {
       'pro_close_tasting',
       { p_admin_token: adminToken },
     )
+  },
+
+  addParticipant(adminToken: string, displayName: string) {
+    return rpc<{
+      participant_id: string
+      display_name: string
+      sort_order: number
+      access_token: string
+      revoked: boolean
+    }>('pro_admin_add_participant', {
+      p_admin_token: adminToken,
+      p_display_name: displayName,
+    })
+  },
+
+  setAdminPin(oldPin: string, newPin: string) {
+    return rpc<{ ok: boolean }>('pro_set_admin_pin', {
+      p_old_pin: oldPin,
+      p_new_pin: newPin,
+    })
+  },
+
+  verifyPin(pin: string) {
+    return rpc<{ ok: boolean }>('pro_verify_pin', { p_pin: pin })
   },
 }
 

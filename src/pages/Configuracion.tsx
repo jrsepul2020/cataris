@@ -7,6 +7,7 @@ import { OFFICIAL_THRESHOLDS } from '../data/criteria'
 import { THEMES, applyTheme, type ThemeId } from '../data/themes'
 import { localStore } from '../lib/storage'
 import { AppLogo, resizeLogo } from '../components/AppLogo'
+import { proApi } from '../lib/proTasting'
 import type { MedalThresholds } from '../types'
 
 export function Configuracion() {
@@ -23,6 +24,10 @@ export function Configuracion() {
   const [logoError, setLogoError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const [saved, setSaved] = useState(false)
+  const [pinOld, setPinOld] = useState('')
+  const [pinNew, setPinNew] = useState('')
+  const [pinMsg, setPinMsg] = useState('')
+  const [pinBusy, setPinBusy] = useState(false)
 
   // Vista previa del color al elegirlo; al salir sin guardar vuelve el guardado
   useEffect(() => applyTheme(theme), [theme])
@@ -219,6 +224,70 @@ export function Configuracion() {
             >
               <RotateCcw className="size-3.5" /> Restaurar apariencia original
             </button>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-stone-500 uppercase tracking-wider">
+              CATARIS PRO · PIN
+            </h2>
+            <p className="text-xs text-stone-500">
+              PIN de 4 dígitos para crear catas privadas. Por defecto: 2468.
+            </p>
+            <div className="grid grid-cols-2 gap-3 max-w-sm">
+              <label className="block space-y-1.5">
+                <span className="label">PIN actual</span>
+                <input
+                  className="field text-center tracking-[0.3em] font-bold tabular-nums"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pinOld}
+                  onChange={(e) => setPinOld(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="••••"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="label">PIN nuevo</span>
+                <input
+                  className="field text-center tracking-[0.3em] font-bold tabular-nums"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pinNew}
+                  onChange={(e) => setPinNew(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="••••"
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={pinBusy || pinOld.length !== 4 || pinNew.length !== 4}
+              onClick={() => {
+                void (async () => {
+                  setPinBusy(true)
+                  setPinMsg('')
+                  try {
+                    await proApi.setAdminPin(pinOld, pinNew)
+                    setPinMsg('PIN actualizado')
+                    setPinOld('')
+                    setPinNew('')
+                  } catch (e) {
+                    const msg = e instanceof Error ? e.message : 'Error'
+                    setPinMsg(msg === 'PIN_INVALID' ? 'PIN actual incorrecto' : msg)
+                  } finally {
+                    setPinBusy(false)
+                  }
+                })()
+              }}
+              className="rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+            >
+              {pinBusy ? 'Guardando…' : 'Cambiar PIN'}
+            </button>
+            {pinMsg && (
+              <p className={`text-sm font-semibold ${pinMsg.includes('actualizado') ? 'text-emerald-700' : 'text-rose-600'}`}>
+                {pinMsg}
+              </p>
+            )}
           </section>
 
           <section className="space-y-3">
