@@ -16,6 +16,9 @@ import { ProFichaCata } from './pages/pro/ProFichaCata'
 import { ProAdminCreate } from './pages/pro/ProAdminCreate'
 import { ProAdminDashboard } from './pages/pro/ProAdminDashboard'
 import { ProTastingList } from './pages/pro/ProTastingList'
+import { ProGraficos } from './pages/pro/ProGraficos'
+import { ProFeedback } from './pages/pro/ProFeedback'
+import { ProResultados } from './pages/pro/ProResultados'
 
 /** Zona de organización: PIN + datos. Los enlaces /cata/:token quedan fuera. */
 function OrganizationApp() {
@@ -39,6 +42,7 @@ function OrganizationApp() {
           <Route path="pro" element={<ProTastingList />} />
           <Route path="pro/nueva" element={<ProAdminCreate />} />
           <Route path="pro/gestion/:tastingId" element={<ProAdminDashboard />} />
+          <Route path="pro/gestion/:tastingId/:section" element={<ProAdminDashboard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
@@ -52,7 +56,11 @@ export default function App() {
       <Routes>
         <Route path="cata/:token" element={<ProCataPanel />} />
         <Route path="cata/:token/ficha/:sampleId" element={<ProFichaCata />} />
+        <Route path="cata/:token/graficos" element={<ProGraficos />} />
+        <Route path="cata/:token/encuesta" element={<ProFeedback />} />
+        <Route path="resultados/:resultsToken" element={<ProResultados />} />
         <Route path="pro/admin/:adminToken" element={<ProAdminDashboard />} />
+        <Route path="pro/admin/:adminToken/:section" element={<ProAdminDashboard />} />
         <Route path="*" element={<OrganizationApp />} />
       </Routes>
     </BrowserRouter>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, CheckCircle2, CircleDashed, Clock3, Wine } from 'lucide-react'
+import { Check, CheckCircle2, CircleDashed, Clock3, MessageSquareHeart, Radar, Wine } from 'lucide-react'
 import { BrandMark } from '../../components/BrandMark'
 import {
   nextPendingWineId,
@@ -251,20 +251,40 @@ export function ProCataPanel() {
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-4">
         {allDone && (
-          <section className="rounded-3xl bg-gradient-to-br from-[#8e2440] to-[#5c1528] text-white p-6 sm:p-8 shadow-lg">
-            <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-[#f7c9d4]">
-              Cata finalizada
-            </p>
-            <h2 className="mt-2 text-2xl font-black">Gracias por participar</h2>
-            <p className="mt-2 text-sm text-[#f7c9d4] leading-relaxed">
-              Gracias por participar en esta experiencia CATARIS. La organización
-              publicará próximamente los resultados.
-            </p>
-            {session.can_edit && (
-              <p className="mt-3 text-sm text-white/80">
-                Mientras la cata siga abierta, puedes revisar y modificar tus puntuaciones.
+          <section className="rounded-3xl bg-gradient-to-br from-[#8e2440] to-[#5c1528] text-white p-6 sm:p-8 shadow-lg space-y-4">
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-[#f7c9d4]">
+                Cata finalizada
               </p>
-            )}
+              <h2 className="mt-2 text-2xl font-black">Gracias por participar</h2>
+              <p className="mt-2 text-sm text-[#f7c9d4] leading-relaxed">
+                Gracias por participar en esta experiencia CATARIS. La organización
+                publicará próximamente los resultados.
+              </p>
+              {session.can_edit && (
+                <p className="mt-3 text-sm text-white/80">
+                  Mientras la cata siga abierta, puedes revisar y modificar tus puntuaciones.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Link
+                to={`/cata/${token}/graficos`}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#8e2440] hover:bg-[#fff5f7]"
+              >
+                <Radar className="size-4.5" />
+                Ver gráficos organolépticos
+              </Link>
+              {!session.feedback_submitted && (
+                <Link
+                  to={`/cata/${token}/encuesta`}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 border border-white/25 px-4 py-3 text-sm font-bold text-white hover:bg-white/25"
+                >
+                  <MessageSquareHeart className="size-4.5" />
+                  Ayúdanos a mejorar
+                </Link>
+              )}
+            </div>
           </section>
         )}
 

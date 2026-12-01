@@ -4,11 +4,17 @@ import {
   ArrowLeft,
   Ban,
   Check,
+  ClipboardList,
   Copy,
   Link2,
   Lock,
   Plus,
   RefreshCw,
+  Tags,
+  Trophy,
+  Users,
+  ChartColumn,
+  Wine,
 } from 'lucide-react'
 import {
   AMATEUR_TAGS,
@@ -19,10 +25,14 @@ import { BrandMark } from '../../components/BrandMark'
 import { getOrgPin } from '../../lib/orgPin'
 import {
   adminLink,
+  adminPath,
+  gestionPath,
   participantLink,
   proApi,
+  resultsLink,
   wineLabel,
   type ProAdminAuth,
+  type ProAdminSection,
   type ProAdminView,
   type ProParticipantAdmin,
   type TasterMode,
@@ -31,16 +41,57 @@ import { isSupabaseConfigured } from '../../lib/supabase'
 
 type IssuedLinks = Record<string, string>
 
+const SECTIONS: Array<{
+  id: ProAdminSection
+  title: string
+  desc: string
+  Icon: typeof Users
+}> = [
+  {
+    id: 'catadores',
+    title: 'Catadores y enlaces',
+    desc: 'Gestionar participantes y WhatsApp',
+    Icon: Users,
+  },
+  {
+    id: 'comparativa',
+    title: 'Comparativa profesionales',
+    desc: 'Tabla OIV · máximo 100',
+    Icon: ChartColumn,
+  },
+  {
+    id: 'amateur',
+    title: 'Comparativa aficionados',
+    desc: 'Cata guiada · máximo 35',
+    Icon: Wine,
+  },
+  {
+    id: 'etiquetas',
+    title: 'Etiquetas',
+    desc: 'Perfiles más mencionados',
+    Icon: Tags,
+  },
+  {
+    id: 'notas',
+    title: 'Puntuaciones y notas',
+    desc: 'Detalle y enlace de resultados',
+    Icon: ClipboardList,
+  },
+  {
+    id: 'clasificacion',
+    title: 'Clasificaciones',
+    desc: 'Ranking por medias',
+    Icon: Trophy,
+  },
+]
+
 function modeLabel(mode: TasterMode | null): string {
   if (mode === 'pro') return 'Profesional'
   if (mode === 'amateur') return 'Aficionado'
   return 'Sin elegir'
 }
 
-function buildMatrix(
-  view: ProAdminView,
-  participants: ProParticipantAdmin[],
-) {
+function buildMatrix(view: ProAdminView, participants: ProParticipantAdmin[]) {
   return view.wines.map((w) => {
     const cells = participants.map((p) => {
       const sc = view.scores.find(
@@ -57,8 +108,13 @@ function buildMatrix(
   })
 }
 
+function isSection(v: string | undefined): v is ProAdminSection {
+  return SECTIONS.some((s) => s.id === v)
+}
+
 export function ProAdminDashboard() {
-  const { adminToken, tastingId } = useParams()
+  const { adminToken, tastingId, section: sectionParam } = useParams()
+  const section = isSection(sectionParam) ? sectionParam : null
   const navigate = useNavigate()
   const [view, setView] = useState<ProAdminView | null>(null)
   const [error, setError] = useState('')
@@ -68,6 +124,10 @@ export function ProAdminDashboard() {
   const [busy, setBusy] = useState('')
   const [newName, setNewName] = useState('')
   const [shareAdminUrl, setShareAdminUrl] = useState('')
+  const [resultsUrl, setResultsUrl] = useState('')
+
+  /** Superadmin = acceso con PIN desde Catas privadas */
+  const isSuperAdmin = !adminToken && !!tastingId
 
   const auth: ProAdminAuth | null = useMemo(() => {
     if (adminToken) return { kind: 'token', adminToken }
@@ -76,6 +136,21 @@ export function ProAdminDashboard() {
     return null
   }, [adminToken, tastingId])
 
+  const basePath = useMemo(() => {
+    if (adminToken) return adminPath(adminToken)
+    if (tastingId) return gestionPath(tastingId)
+    return '/pro'
+  }, [adminToken, tastingId])
+
+  const sectionPath = useCallback(
+    (id: ProAdminSection) => {
+      if (adminToken) return adminPath(adminToken, id)
+      if (tastingId) return gestionPath(tastingId, id)
+      return '/pro'
+    },
+    [adminToken, tastingId],
+  )
+
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) {
       setError('Supabase no configurado')
@@ -83,11 +158,7 @@ export function ProAdminDashboard() {
       return
     }
     if (!auth) {
-      setError(
-        tastingId
-          ? 'PIN_REQUIRED'
-          : 'ADMIN_TOKEN_INVALID',
-      )
+      setError(tastingId ? 'PIN_REQUIRED' : 'ADMIN_TOKEN_INVALID')
       setLoading(false)
       return
     }
@@ -102,11 +173,13 @@ export function ProAdminDashboard() {
           const parsed = JSON.parse(raw) as {
             participants?: Array<{ id: string; access_token: string }>
             admin_token?: string
+            results_token?: string
           }
           const map: IssuedLinks = {}
           for (const p of parsed.participants ?? []) map[p.id] = p.access_token
           setLinks((prev) => ({ ...map, ...prev }))
           if (parsed.admin_token) setShareAdminUrl(adminLink(parsed.admin_token))
+          if (parsed.results_token) setResultsUrl(resultsLink(parsed.results_token))
         }
       } catch {
         /* ignore */
@@ -127,6 +200,37 @@ export function ProAdminDashboard() {
     void load()
   }, [load, auth, tastingId, navigate])
 
+  const wineCount = view?.wines.length ?? 0
+
+  const progress = useMemo(() => {
+    if (!view) {
+      return {
+        done: [] as ProParticipantAdmin[],
+        partial: [] as ProParticipantAdmin[],
+        pending: [] as ProParticipantAdmin[],
+        completedScores: 0,
+        maxScores: 0,
+        pct: 0,
+      }
+    }
+    const active = view.participants.filter((p) => !p.revoked)
+    const done: ProParticipantAdmin[] = []
+    const partial: ProParticipantAdmin[] = []
+    const pending: ProParticipantAdmin[] = []
+    for (const p of active) {
+      const n = view.scores.filter(
+        (s) => s.participant_id === p.id && s.completed,
+      ).length
+      if (wineCount > 0 && n >= wineCount) done.push(p)
+      else if (n > 0) partial.push(p)
+      else pending.push(p)
+    }
+    const completedScores = view.scores.filter((s) => s.completed).length
+    const maxScores = wineCount * active.length
+    const pct = maxScores > 0 ? Math.round((completedScores / maxScores) * 100) : 0
+    return { done, partial, pending, completedScores, maxScores, pct }
+  }, [view, wineCount])
+
   const proParts = useMemo(
     () => (view?.participants ?? []).filter((p) => p.taster_mode === 'pro'),
     [view],
@@ -135,7 +239,6 @@ export function ProAdminDashboard() {
     () => (view?.participants ?? []).filter((p) => p.taster_mode === 'amateur'),
     [view],
   )
-
   const proMatrix = useMemo(
     () => (view ? buildMatrix(view, proParts) : []),
     [view, proParts],
@@ -144,7 +247,6 @@ export function ProAdminDashboard() {
     () => (view ? buildMatrix(view, amateurParts) : []),
     [view, amateurParts],
   )
-
   const proRanking = useMemo(
     () =>
       [...proMatrix]
@@ -159,7 +261,6 @@ export function ProAdminDashboard() {
         .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0)),
     [amateurMatrix],
   )
-
   const tagCloud = useMemo(() => {
     if (!view) return []
     const counts = new Map<string, number>()
@@ -167,9 +268,7 @@ export function ProAdminDashboard() {
       if (!s.completed) continue
       const part = view.participants.find((p) => p.id === s.participant_id)
       if (part?.taster_mode !== 'amateur') continue
-      for (const t of s.tags ?? []) {
-        counts.set(t, (counts.get(t) ?? 0) + 1)
-      }
+      for (const t of s.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1)
     }
     return [...counts.entries()]
       .map(([id, count]) => ({
@@ -187,43 +286,43 @@ export function ProAdminDashboard() {
     setTimeout(() => setCopied(''), 1800)
   }
 
-  function persistLinks(
+  function persistSession(
     tastingIdKey: string,
-    nextParticipants: Array<{ id: string; access_token: string; display_name?: string }>,
+    patch: Record<string, unknown>,
   ) {
     const raw = sessionStorage.getItem(`pro_admin_${tastingIdKey}`)
     const parsed = raw ? JSON.parse(raw) : {}
     sessionStorage.setItem(
       `pro_admin_${tastingIdKey}`,
-      JSON.stringify({
-        ...parsed,
-        admin_token:
-          auth?.kind === 'token'
-            ? auth.adminToken
-            : typeof parsed.admin_token === 'string'
-              ? parsed.admin_token
-              : undefined,
-        participants: nextParticipants,
-      }),
+      JSON.stringify({ ...parsed, ...patch }),
     )
   }
 
   async function issue(participantId: string) {
-    if (!auth) return
+    if (!auth || !view) return
     setBusy(participantId)
     try {
       const res = await proApi.issueLink(auth, participantId)
       setLinks((prev) => ({ ...prev, [participantId]: res.access_token }))
-      if (view) {
-        const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
-        const parsed = raw ? JSON.parse(raw) : { participants: [] }
-        const parts = Array.isArray(parsed.participants) ? parsed.participants : []
-        const next = [
+      const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
+      const parsed = raw ? JSON.parse(raw) : { participants: [] }
+      const parts = Array.isArray(parsed.participants) ? parsed.participants : []
+      persistSession(view.tasting_id, {
+        admin_token:
+          auth.kind === 'token'
+            ? auth.adminToken
+            : typeof parsed.admin_token === 'string'
+              ? parsed.admin_token
+              : undefined,
+        participants: [
           ...parts.filter((p: { id: string }) => p.id !== participantId),
-          { id: participantId, access_token: res.access_token, display_name: res.display_name },
-        ]
-        persistLinks(view.tasting_id, next)
-      }
+          {
+            id: participantId,
+            access_token: res.access_token,
+            display_name: res.display_name,
+          },
+        ],
+      })
       await load()
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
@@ -234,8 +333,7 @@ export function ProAdminDashboard() {
 
   async function revoke(participantId: string, name: string) {
     if (!auth) return
-    if (!window.confirm(`¿Revocar el enlace de «${name}»? Ya no podrá puntuar con el enlace actual.`))
-      return
+    if (!window.confirm(`¿Revocar el enlace de «${name}»?`)) return
     setBusy(participantId)
     try {
       await proApi.revokeParticipant(auth, participantId)
@@ -253,26 +351,26 @@ export function ProAdminDashboard() {
   }
 
   async function addTaster() {
-    if (!auth) return
+    if (!auth || !view) return
     const name = newName.trim()
     if (!name) return
     setBusy('add')
     try {
       const res = await proApi.addParticipant(auth, name)
       setLinks((prev) => ({ ...prev, [res.participant_id]: res.access_token }))
-      if (view) {
-        const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
-        const parsed = raw ? JSON.parse(raw) : { participants: [] }
-        const parts = Array.isArray(parsed.participants) ? parsed.participants : []
-        persistLinks(view.tasting_id, [
+      const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
+      const parsed = raw ? JSON.parse(raw) : { participants: [] }
+      const parts = Array.isArray(parsed.participants) ? parsed.participants : []
+      persistSession(view.tasting_id, {
+        participants: [
           ...parts,
           {
             id: res.participant_id,
             access_token: res.access_token,
             display_name: res.display_name,
           },
-        ])
-      }
+        ],
+      })
       setNewName('')
       await load()
     } catch (e) {
@@ -284,11 +382,7 @@ export function ProAdminDashboard() {
 
   async function closeTasting() {
     if (!auth) return
-    if (
-      !window.confirm(
-        '¿Cerrar la cata? Los catadores no podrán modificar puntuaciones. Esta acción se valida en el servidor.',
-      )
-    )
+    if (!window.confirm('¿Cerrar la cata? Los catadores no podrán modificar puntuaciones.'))
       return
     setBusy('close')
     try {
@@ -305,27 +399,34 @@ export function ProAdminDashboard() {
     const pin = getOrgPin()
     const id = view?.tasting_id ?? tastingId
     if (!pin || !id) {
-      window.alert('Necesitas el PIN de organización (vuelve a Catas privadas).')
+      window.alert('Necesitas el PIN de organización (Catas privadas).')
       return
     }
-    if (
-      !window.confirm(
-        '¿Generar un nuevo enlace admin? El enlace admin anterior dejará de funcionar. El acceso por PIN y listado no se ve afectado.',
-      )
-    )
+    if (!window.confirm('¿Generar un nuevo enlace admin? El anterior dejará de funcionar.'))
       return
     setBusy('admin-link')
     try {
       const res = await proApi.issueAdminLink(pin, id)
       const url = adminLink(res.admin_token)
       setShareAdminUrl(url)
-      const raw = sessionStorage.getItem(`pro_admin_${id}`)
-      const parsed = raw ? JSON.parse(raw) : { participants: [] }
-      sessionStorage.setItem(
-        `pro_admin_${id}`,
-        JSON.stringify({ ...parsed, admin_token: res.admin_token }),
-      )
+      persistSession(id, { admin_token: res.admin_token })
       await copy(url, 'admin')
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function issueResults() {
+    if (!auth || !view) return
+    setBusy('results')
+    try {
+      const res = await proApi.issueResultsLink(auth)
+      const url = resultsLink(res.results_token)
+      setResultsUrl(url)
+      persistSession(view.tasting_id, { results_token: res.results_token })
+      await copy(url, 'results')
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
     } finally {
@@ -335,7 +436,7 @@ export function ProAdminDashboard() {
 
   function summaryText() {
     if (!view) return ''
-    const lines = [
+    return [
       `CATARIS — ${view.name}`,
       `Estado: ${view.status === 'closed' ? 'Cerrada' : 'Abierta'}`,
       '',
@@ -350,12 +451,7 @@ export function ProAdminDashboard() {
         (r, i) => `${i + 1}. ${wineLabel(r.wine)} — ${r.avg?.toLocaleString('es-ES')} pts`,
       ),
       ...(amateurRanking.length === 0 ? ['(sin medias aún)'] : []),
-      '',
-      'Etiquetas más mencionadas:',
-      ...tagCloud.slice(0, 8).map((t) => `  ${t.label}: ${t.count}`),
-      ...(tagCloud.length === 0 ? ['  (ninguna)'] : []),
-    ]
-    return lines.join('\n')
+    ].join('\n')
   }
 
   if (loading) {
@@ -380,9 +476,11 @@ export function ProAdminDashboard() {
         <div className="max-w-md text-center rounded-3xl bg-white border p-8">
           <p className="font-black text-lg">Acceso de administración no válido</p>
           <p className="mt-2 text-sm text-stone-500">{msg}</p>
-          <Link to="/pro" className="mt-4 inline-flex text-sm font-bold text-brand">
-            Ir a Catas privadas
-          </Link>
+          {isSuperAdmin && (
+            <Link to="/pro" className="mt-4 inline-flex text-sm font-bold text-brand">
+              Ir a Catas privadas
+            </Link>
+          )}
         </div>
       </div>
     )
@@ -390,6 +488,7 @@ export function ProAdminDashboard() {
 
   const adminShare =
     auth?.kind === 'token' ? adminLink(auth.adminToken) : shareAdminUrl || null
+  const sectionMeta = section ? SECTIONS.find((s) => s.id === section) : null
 
   return (
     <div className="min-h-full bg-[#f4f3ef]">
@@ -397,13 +496,29 @@ export function ProAdminDashboard() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-14">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3 min-w-0">
-              <Link to="/pro" className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0">
-                <ArrowLeft className="size-5" />
-              </Link>
+              {section ? (
+                <Link
+                  to={basePath}
+                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0"
+                  aria-label="Volver al dashboard"
+                >
+                  <ArrowLeft className="size-5" />
+                </Link>
+              ) : isSuperAdmin ? (
+                <Link
+                  to="/pro"
+                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0"
+                  aria-label="Volver a Catas privadas"
+                >
+                  <ArrowLeft className="size-5" />
+                </Link>
+              ) : null}
               <BrandMark className="size-12 shadow-md ring-2 ring-white/20" />
               <div className="min-w-0">
                 <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-                  CATARIS PRO · Administración
+                  {sectionMeta
+                    ? `CATARIS PRO · ${sectionMeta.title}`
+                    : 'CATARIS PRO · Dashboard'}
                 </p>
                 <h1 className="mt-1 text-2xl sm:text-3xl font-black truncate">{view.name}</h1>
                 <p className="mt-1 text-sm text-brand-muted">
@@ -423,7 +538,7 @@ export function ProAdminDashboard() {
                   {copied === 'admin' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                   Copiar enlace admin
                 </button>
-              ) : (
+              ) : isSuperAdmin ? (
                 <button
                   type="button"
                   disabled={busy === 'admin-link'}
@@ -433,7 +548,7 @@ export function ProAdminDashboard() {
                   <Link2 className="size-3.5" />
                   Generar enlace admin
                 </button>
-              )}
+              ) : null}
               {view.status === 'open' && (
                 <button
                   type="button"
@@ -451,226 +566,373 @@ export function ProAdminDashboard() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5">
-        <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-stone-100 space-y-3">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-              Catadores y enlaces
-            </h2>
-            {view.status === 'open' && (
-              <div className="flex gap-2">
-                <input
-                  className="field flex-1"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Nombre del nuevo catador"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      void addTaster()
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={!!busy || !newName.trim()}
-                  onClick={() => void addTaster()}
-                  className="inline-flex items-center gap-1 rounded-xl bg-brand px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
-                >
-                  <Plus className="size-3.5" />
-                  Añadir
-                </button>
+        {!section && (
+          <>
+            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-6">
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                Evolución de la cata
+              </h2>
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Stat label="Progreso" value={`${progress.pct}%`} hint={`${progress.completedScores}/${progress.maxScores} fichas`} />
+                <Stat label="Han terminado" value={String(progress.done.length)} hint="todas las muestras" />
+                <Stat label="En curso" value={String(progress.partial.length)} hint="con alguna ficha" />
+                <Stat label="Pendientes" value={String(progress.pending.length)} hint="aún sin puntuar" />
               </div>
-            )}
-          </div>
-          <ul className="divide-y divide-stone-100">
-            {view.participants.map((p) => {
-              const token = links[p.id]
-              const url = token ? participantLink(token) : null
-              const scored = view.scores.filter(
-                (s) => s.participant_id === p.id && s.completed,
-              ).length
-              return (
-                <li key={p.id} className="px-5 py-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-stone-900">
-                        {p.display_name}
-                        <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-stone-600">
-                          {modeLabel(p.taster_mode)}
-                        </span>
-                      </p>
-                      <p className="text-xs text-stone-500">
-                        {scored}/{view.wines.length} vinos completados
-                        {p.revoked && (
-                          <span className="ml-2 text-rose-600 font-semibold">· Revocado</span>
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={!!busy}
-                        onClick={() => void issue(p.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50"
-                      >
-                        <RefreshCw className="size-3.5" />
-                        {token ? 'Regenerar enlace' : 'Generar enlace'}
-                      </button>
-                      {!p.revoked && (
+              <div className="mt-4 h-2.5 rounded-full bg-stone-100 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-brand transition-all"
+                  style={{ width: `${progress.pct}%` }}
+                />
+              </div>
+              <div className="mt-5 grid gap-4 sm:grid-cols-3 text-sm">
+                <PeopleList title="Completados" people={progress.done} empty="Nadie ha terminado aún" tone="done" view={view} />
+                <PeopleList title="En curso" people={progress.partial} empty="Nadie en curso" tone="partial" view={view} />
+                <PeopleList title="Faltan por catar" people={progress.pending} empty="Todos han empezado" tone="pending" view={view} />
+              </div>
+            </section>
+
+            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {SECTIONS.map(({ id, title, desc, Icon }) => (
+                <Link
+                  key={id}
+                  to={sectionPath(id)}
+                  className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm hover:border-stone-300 transition"
+                >
+                  <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
+                    <Icon className="size-5" />
+                  </span>
+                  <h3 className="mt-3 font-black text-stone-900">{title}</h3>
+                  <p className="mt-1 text-sm text-stone-500">{desc}</p>
+                </Link>
+              ))}
+            </section>
+          </>
+        )}
+
+        {section === 'catadores' && (
+          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-100 space-y-3">
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                Catadores y enlaces
+              </h2>
+              {view.status === 'open' && (
+                <div className="flex gap-2">
+                  <input
+                    className="field flex-1"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="Nombre del nuevo catador"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void addTaster()
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!!busy || !newName.trim()}
+                    onClick={() => void addTaster()}
+                    className="inline-flex items-center gap-1 rounded-xl bg-brand px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
+                  >
+                    <Plus className="size-3.5" />
+                    Añadir
+                  </button>
+                </div>
+              )}
+            </div>
+            <ul className="divide-y divide-stone-100">
+              {view.participants.map((p) => {
+                const token = links[p.id]
+                const url = token ? participantLink(token) : null
+                const scored = view.scores.filter(
+                  (s) => s.participant_id === p.id && s.completed,
+                ).length
+                return (
+                  <li key={p.id} className="px-5 py-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-stone-900">
+                          {p.display_name}
+                          <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-stone-600">
+                            {modeLabel(p.taster_mode)}
+                          </span>
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          {scored}/{view.wines.length} vinos completados
+                          {p.revoked && (
+                            <span className="ml-2 text-rose-600 font-semibold">· Revocado</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           disabled={!!busy}
-                          onClick={() => void revoke(p.id, p.display_name)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                          onClick={() => void issue(p.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50"
                         >
-                          <Ban className="size-3.5" />
-                          Revocar
+                          <RefreshCw className="size-3.5" />
+                          {token ? 'Regenerar enlace' : 'Generar enlace'}
                         </button>
-                      )}
+                        {!p.revoked && (
+                          <button
+                            type="button"
+                            disabled={!!busy}
+                            onClick={() => void revoke(p.id, p.display_name)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                          >
+                            <Ban className="size-3.5" />
+                            Revocar
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  {url && (
-                    <div className="flex gap-2 items-center">
-                      <code className="flex-1 min-w-0 truncate rounded-lg bg-stone-50 border border-stone-100 px-3 py-2 text-[11px] text-stone-600">
-                        {url}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => void copy(url, p.id)}
-                        className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"
-                      >
-                        {copied === p.id ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />}
-                        Copiar
-                      </button>
-                    </div>
-                  )}
-                  {!url && (
-                    <p className="text-xs text-stone-400">
-                      Genera el enlace para enviarlo por WhatsApp. Solo se muestra en claro una vez
-                      (o al regenerarlo).
-                    </p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+                    {url && (
+                      <div className="flex gap-2 items-center">
+                        <code className="flex-1 min-w-0 truncate rounded-lg bg-stone-50 border border-stone-100 px-3 py-2 text-[11px] text-stone-600">
+                          {url}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => void copy(url, p.id)}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"
+                        >
+                          {copied === p.id ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />}
+                          Copiar
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
 
-        <CompareSection
-          title="Comparativa profesionales"
-          subtitle="Escala OIV · máximo 100"
-          participants={proParts}
-          matrix={proMatrix}
-          emptyHint="Aún no hay catadores en modo profesional con puntuaciones."
-        />
+        {section === 'comparativa' && (
+          <CompareSection
+            title="Comparativa profesionales"
+            subtitle="Escala OIV · máximo 100"
+            participants={proParts}
+            matrix={proMatrix}
+            emptyHint="Aún no hay catadores en modo profesional con puntuaciones."
+          />
+        )}
 
-        <CompareSection
-          title="Comparativa aficionados"
-          subtitle="Cata guiada · máximo 35"
-          participants={amateurParts}
-          matrix={amateurMatrix}
-          emptyHint="Aún no hay catadores en modo aficionado con puntuaciones."
-        />
+        {section === 'amateur' && (
+          <CompareSection
+            title="Comparativa aficionados"
+            subtitle="Cata guiada · máximo 35"
+            participants={amateurParts}
+            matrix={amateurMatrix}
+            emptyHint="Aún no hay catadores en modo aficionado con puntuaciones."
+          />
+        )}
 
-        {tagCloud.length > 0 && (
+        {section === 'etiquetas' && (
           <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500 mb-3">
               Etiquetas más mencionadas
             </h2>
-            <div className="flex flex-wrap gap-2">
-              {tagCloud.map((t) => (
-                <span
-                  key={t.id}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-sm font-bold text-stone-700"
-                >
-                  {t.icon} {t.label}
-                  <span className="tabular-nums text-stone-400">×{t.count}</span>
-                </span>
-              ))}
-            </div>
+            {tagCloud.length === 0 ? (
+              <p className="text-sm text-stone-500">Aún no hay etiquetas de aficionados.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {tagCloud.map((t) => (
+                  <span
+                    key={t.id}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-sm font-bold text-stone-700"
+                  >
+                    {t.icon} {t.label}
+                    <span className="tabular-nums text-stone-400">×{t.count}</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
-        <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-stone-100 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-              Puntuaciones y notas
-            </h2>
-            <button
-              type="button"
-              onClick={() => void copy(summaryText(), 'summary')}
-              className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
-            >
-              {copied === 'summary' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-              Copiar resumen
-            </button>
-          </div>
-          {view.scores.filter((s) => s.completed).length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-stone-500">
-              Aún no hay puntuaciones completadas.
-            </p>
-          ) : (
-            <ul className="divide-y divide-stone-100">
-              {view.scores
-                .filter((s) => s.completed)
-                .map((s) => {
-                  const p = view.participants.find((x) => x.id === s.participant_id)
-                  const w = view.wines.find((x) => x.sample_id === s.sample_id)
-                  const tags = (s.tags ?? []) as AmateurTagId[]
-                  return (
-                    <li key={`${s.participant_id}-${s.sample_id}`} className="px-5 py-4">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="font-bold text-stone-900">
-                          {p?.display_name} · {w ? wineLabel(w) : 'Vino'}
-                          <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wide text-stone-400">
-                            {modeLabel(p?.taster_mode ?? null)}
-                          </span>
-                        </p>
-                        <p className="text-xl font-black tabular-nums text-[#b33a2e]">
-                          {s.total}
-                          <span className="text-xs font-bold text-stone-400 ml-1">
-                            /{p?.taster_mode === 'amateur' ? 35 : 100}
-                          </span>
-                        </p>
-                      </div>
-                      {tags.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {tags.map((id) => {
-                            const def = AMATEUR_TAGS.find((t) => t.id === id)
-                            return (
-                              <span
-                                key={id}
-                                className="inline-flex items-center gap-1 rounded-full bg-[#fbe7ec] px-2 py-0.5 text-[11px] font-bold text-[#8e2440]"
-                              >
-                                {def?.icon} {def?.label ?? id}
-                              </span>
-                            )
-                          })}
+        {section === 'notas' && (
+          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-100 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                  Puntuaciones y notas
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void copy(summaryText(), 'summary')}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
+                  >
+                    {copied === 'summary' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                    Copiar resumen
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy === 'results'}
+                    onClick={() => void issueResults()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                  >
+                    <Link2 className="size-3.5" />
+                    {resultsUrl ? 'Regenerar enlace resultados' : 'Crear enlace resultados'}
+                  </button>
+                </div>
+              </div>
+              <p className="text-xs text-stone-500">
+                Genera un enlace para enviar a los participantes con clasificación, etiquetas y notas.
+              </p>
+              {resultsUrl && (
+                <div className="flex gap-2 items-center">
+                  <code className="flex-1 min-w-0 truncate rounded-lg bg-stone-50 border border-stone-100 px-3 py-2 text-[11px] text-stone-600">
+                    {resultsUrl}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void copy(resultsUrl, 'results')}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"
+                  >
+                    {copied === 'results' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                    Copiar
+                  </button>
+                </div>
+              )}
+            </div>
+            {view.scores.filter((s) => s.completed).length === 0 ? (
+              <p className="px-5 py-8 text-center text-sm text-stone-500">
+                Aún no hay puntuaciones completadas.
+              </p>
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {view.scores
+                  .filter((s) => s.completed)
+                  .map((s) => {
+                    const p = view.participants.find((x) => x.id === s.participant_id)
+                    const w = view.wines.find((x) => x.sample_id === s.sample_id)
+                    const tags = (s.tags ?? []) as AmateurTagId[]
+                    return (
+                      <li key={`${s.participant_id}-${s.sample_id}`} className="px-5 py-4">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="font-bold text-stone-900">
+                            {p?.display_name} · {w ? wineLabel(w) : 'Vino'}
+                            <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wide text-stone-400">
+                              {modeLabel(p?.taster_mode ?? null)}
+                            </span>
+                          </p>
+                          <p className="text-xl font-black tabular-nums text-[#b33a2e]">
+                            {s.total}
+                            <span className="text-xs font-bold text-stone-400 ml-1">
+                              /{p?.taster_mode === 'amateur' ? 35 : 100}
+                            </span>
+                          </p>
                         </div>
-                      )}
-                      {s.notes?.trim() && (
-                        <p className="mt-2 text-sm text-stone-600 bg-stone-50 rounded-xl px-3 py-2">
-                          {s.notes}
-                        </p>
-                      )}
-                    </li>
-                  )
-                })}
-            </ul>
-          )}
-        </section>
-
-        {(proRanking.length > 0 || amateurRanking.length > 0) && (
-          <div className="grid gap-5 md:grid-cols-2">
-            {proRanking.length > 0 && (
-              <RankingCard title="Clasificación profesionales" ranking={proRanking} max={100} />
+                        {tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {tags.map((id) => {
+                              const def = AMATEUR_TAGS.find((t) => t.id === id)
+                              return (
+                                <span
+                                  key={id}
+                                  className="inline-flex items-center gap-1 rounded-full bg-[#fbe7ec] px-2 py-0.5 text-[11px] font-bold text-[#8e2440]"
+                                >
+                                  {def?.icon} {def?.label ?? id}
+                                </span>
+                              )
+                            })}
+                          </div>
+                        )}
+                        {s.notes?.trim() && (
+                          <p className="mt-2 text-sm text-stone-600 bg-stone-50 rounded-xl px-3 py-2">
+                            {s.notes}
+                          </p>
+                        )}
+                      </li>
+                    )
+                  })}
+              </ul>
             )}
-            {amateurRanking.length > 0 && (
+          </section>
+        )}
+
+        {section === 'clasificacion' && (
+          <div className="grid gap-5 md:grid-cols-2">
+            {proRanking.length > 0 ? (
+              <RankingCard title="Clasificación profesionales" ranking={proRanking} max={100} />
+            ) : (
+              <EmptyCard title="Clasificación profesionales" text="Sin medias aún." />
+            )}
+            {amateurRanking.length > 0 ? (
               <RankingCard title="Clasificación aficionados" ranking={amateurRanking} max={35} />
+            ) : (
+              <EmptyCard title="Clasificación aficionados" text="Sin medias aún." />
             )}
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string
+  value: string
+  hint: string
+}) {
+  return (
+    <div className="rounded-xl bg-stone-50 px-3 py-3">
+      <p className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400">{label}</p>
+      <p className="mt-1 text-2xl font-black tabular-nums text-stone-900">{value}</p>
+      <p className="text-[11px] text-stone-500">{hint}</p>
+    </div>
+  )
+}
+
+function PeopleList({
+  title,
+  people,
+  empty,
+  tone,
+  view,
+}: {
+  title: string
+  people: ProParticipantAdmin[]
+  empty: string
+  tone: 'done' | 'partial' | 'pending'
+  view: ProAdminView
+}) {
+  const toneClass =
+    tone === 'done'
+      ? 'text-brand'
+      : tone === 'partial'
+        ? 'text-[#b0650d]'
+        : 'text-stone-500'
+  return (
+    <div>
+      <p className={`text-xs font-extrabold uppercase tracking-wider ${toneClass}`}>{title}</p>
+      {people.length === 0 ? (
+        <p className="mt-2 text-xs text-stone-400">{empty}</p>
+      ) : (
+        <ul className="mt-2 space-y-1.5">
+          {people.map((p) => {
+            const n = view.scores.filter(
+              (s) => s.participant_id === p.id && s.completed,
+            ).length
+            return (
+              <li key={p.id} className="text-sm font-semibold text-stone-700">
+                {p.display_name}
+                <span className="ml-1 text-xs font-bold text-stone-400 tabular-nums">
+                  {n}/{view.wines.length}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }
@@ -697,7 +959,6 @@ function CompareSection({
       </section>
     )
   }
-
   return (
     <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
       <div className="px-5 py-4 border-b border-stone-100">
@@ -772,6 +1033,15 @@ function RankingCard({
           </li>
         ))}
       </ol>
+    </section>
+  )
+}
+
+function EmptyCard({ title, text }: { title: string; text: string }) {
+  return (
+    <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
+      <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">{title}</h2>
+      <p className="mt-3 text-sm text-stone-500">{text}</p>
     </section>
   )
 }

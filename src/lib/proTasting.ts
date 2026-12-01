@@ -36,6 +36,7 @@ export interface ProSession {
   status: 'open' | 'closed'
   closed_at: string | null
   can_edit: boolean
+  feedback_submitted?: boolean
   wines: ProWine[]
   scores: ProScore[]
 }
@@ -95,7 +96,7 @@ export type ProAdminAuth =
 function rpcError(error: { message: string } | null): never {
   const msg = error?.message ?? 'Error desconocido'
   const code = msg.match(
-    /TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED|MODE_INVALID|MODE_LOCKED|MODE_REQUIRED|TAGS_INVALID|TASTING_NOT_FOUND/,
+    /TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED|MODE_INVALID|MODE_LOCKED|MODE_REQUIRED|TAGS_INVALID|TASTING_NOT_FOUND|FEEDBACK_EMPTY|RESULTS_TOKEN_INVALID/,
   )?.[0]
   throw new Error(code ?? msg)
 }
@@ -161,6 +162,23 @@ export const proApi = {
     return rpc<{ participant_id: string; display_name: string; taster_mode: TasterMode }>(
       'pro_set_taster_mode',
       { p_token: token, p_mode: mode },
+    )
+  },
+
+  submitFeedback(input: {
+    token: string
+    easyUse: string
+    improve: string
+    missing: string
+  }) {
+    return rpc<{ ok: boolean; feedback_id: string; participant_id: string }>(
+      'pro_submit_feedback',
+      {
+        p_token: input.token,
+        p_easy_use: input.easyUse,
+        p_improve: input.improve,
+        p_missing: input.missing,
+      },
     )
   },
 
@@ -294,6 +312,23 @@ export const proApi = {
     )
   },
 
+  issueResultsLink(auth: ProAdminAuth) {
+    if (auth.kind === 'token') {
+      return rpc<{ tasting_id: string; name: string; results_token: string }>(
+        'pro_admin_issue_results_link',
+        { p_admin_token: auth.adminToken },
+      )
+    }
+    return rpc<{ tasting_id: string; name: string; results_token: string }>(
+      'pro_admin_issue_results_link_by_pin',
+      { p_pin: auth.pin, p_tasting_id: auth.tastingId },
+    )
+  },
+
+  openResults(resultsToken: string) {
+    return rpc<ProAdminView>('pro_open_results', { p_token: resultsToken })
+  },
+
   setAdminPin(oldPin: string, newPin: string) {
     return rpc<{ ok: boolean }>('pro_set_admin_pin', {
       p_old_pin: oldPin,
@@ -314,6 +349,24 @@ export function adminLink(token: string): string {
   return `${window.location.origin}/pro/admin/${token}`
 }
 
-export function gestionPath(tastingId: string): string {
-  return `/pro/gestion/${tastingId}`
+export function gestionPath(tastingId: string, section?: string): string {
+  const base = `/pro/gestion/${tastingId}`
+  return section ? `${base}/${section}` : base
 }
+
+export function adminPath(adminToken: string, section?: string): string {
+  const base = `/pro/admin/${adminToken}`
+  return section ? `${base}/${section}` : base
+}
+
+export function resultsLink(token: string): string {
+  return `${window.location.origin}/resultados/${token}`
+}
+
+export type ProAdminSection =
+  | 'catadores'
+  | 'comparativa'
+  | 'amateur'
+  | 'etiquetas'
+  | 'notas'
+  | 'clasificacion'
