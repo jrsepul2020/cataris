@@ -11,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Tags,
+  Trash2,
   Trophy,
   Users,
   ChartColumn,
@@ -27,9 +28,11 @@ import {
   adminLink,
   adminPath,
   gestionPath,
+  joinLink,
   participantLink,
   proApi,
   resultsLink,
+  tastingKindLabel,
   wineLabel,
   type ProAdminAuth,
   type ProAdminSection,
@@ -125,6 +128,7 @@ export function ProAdminDashboard() {
   const [newName, setNewName] = useState('')
   const [shareAdminUrl, setShareAdminUrl] = useState('')
   const [resultsUrl, setResultsUrl] = useState('')
+  const [joinUrl, setJoinUrl] = useState('')
 
   /** Superadmin = acceso con PIN desde Catas privadas */
   const isSuperAdmin = !adminToken && !!tastingId
@@ -174,12 +178,14 @@ export function ProAdminDashboard() {
             participants?: Array<{ id: string; access_token: string }>
             admin_token?: string
             results_token?: string
+            join_token?: string
           }
           const map: IssuedLinks = {}
           for (const p of parsed.participants ?? []) map[p.id] = p.access_token
           setLinks((prev) => ({ ...map, ...prev }))
           if (parsed.admin_token) setShareAdminUrl(adminLink(parsed.admin_token))
           if (parsed.results_token) setResultsUrl(resultsLink(parsed.results_token))
+          if (parsed.join_token) setJoinUrl(joinLink(parsed.join_token))
         }
       } catch {
         /* ignore */
@@ -395,6 +401,34 @@ export function ProAdminDashboard() {
     }
   }
 
+  async function deleteTasting() {
+    if (!auth || !view) return
+    const name = view.name
+    if (
+      !window.confirm(
+        `¿Eliminar «${name}» y TODOS sus datos?\n\nSe borrarán catadores, puntuaciones, notas, feedback y enlaces. Esta acción no se puede deshacer.`,
+      )
+    )
+      return
+    const typed = window.prompt(
+      `Para confirmar, escribe el nombre exacto de la cata:\n\n${name}`,
+    )
+    if (typed == null) return
+    if (typed.trim() !== name) {
+      window.alert('El nombre no coincide. No se ha eliminado nada.')
+      return
+    }
+    setBusy('delete')
+    try {
+      await proApi.deleteTasting(auth)
+      sessionStorage.removeItem(`pro_admin_${view.tasting_id}`)
+      navigate('/pro', { replace: true })
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+      setBusy('')
+    }
+  }
+
   async function regenerateAdminLink() {
     const pin = getOrgPin()
     const id = view?.tasting_id ?? tastingId
@@ -427,6 +461,29 @@ export function ProAdminDashboard() {
       setResultsUrl(url)
       persistSession(view.tasting_id, { results_token: res.results_token })
       await copy(url, 'results')
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function issueJoin() {
+    if (!auth || !view) return
+    if (
+      joinUrl &&
+      !window.confirm(
+        '¿Regenerar el enlace de grupo? El enlace anterior dejará de funcionar.',
+      )
+    )
+      return
+    setBusy('join')
+    try {
+      const res = await proApi.issueJoinLink(auth)
+      const url = joinLink(res.join_token)
+      setJoinUrl(url)
+      persistSession(view.tasting_id, { join_token: res.join_token })
+      await copy(url, 'join')
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
     } finally {
@@ -523,6 +580,7 @@ export function ProAdminDashboard() {
                 <h1 className="mt-1 text-2xl sm:text-3xl font-black truncate">{view.name}</h1>
                 <p className="mt-1 text-sm text-brand-muted">
                   {view.status === 'open' ? 'Cata abierta' : 'Cata cerrada'}
+                  {` · ${tastingKindLabel(view.tasting_kind)}`}
                   {view.closed_at &&
                     ` · ${new Date(view.closed_at).toLocaleString('es-ES')}`}
                 </p>
@@ -553,7 +611,7 @@ export function ProAdminDashboard() {
                 <button
                   type="button"
                   onClick={() => void closeTasting()}
-                  disabled={busy === 'close'}
+                  disabled={busy === 'close' || busy === 'delete'}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3 py-2 text-xs font-extrabold hover:brightness-110"
                 >
                   <Lock className="size-3.5" />
@@ -568,6 +626,49 @@ export function ProAdminDashboard() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5">
         {!section && (
           <>
+            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                    Enlace de grupo
+                  </h2>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Un solo link: cada móvil escribe su nombre al entrar.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy === 'join'}
+                  onClick={() => void issueJoin()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                >
+                  <Link2 className="size-3.5" />
+                  {joinUrl ? 'Regenerar enlace grupo' : 'Crear / mostrar enlace grupo'}
+                </button>
+              </div>
+              {joinUrl ? (
+                <div className="flex gap-2 items-center">
+                  <code className="flex-1 min-w-0 truncate rounded-lg bg-stone-50 border border-stone-100 px-3 py-2 text-[11px] text-stone-600">
+                    {joinUrl}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void copy(joinUrl, 'join')}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"
+                  >
+                    {copied === 'join' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                    Copiar
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs text-stone-400">
+                  {view.has_join_link
+                    ? 'Hay un enlace de grupo activo, pero no está en este dispositivo. Regenera para obtenerlo.'
+                    : 'Aún no hay enlace de grupo. Créalo para invitar a muchos catadores de una vez.'}
+                </p>
+              )}
+            </section>
+
             <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-6">
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
                 Evolución de la cata
@@ -605,6 +706,27 @@ export function ProAdminDashboard() {
                   <p className="mt-1 text-sm text-stone-500">{desc}</p>
                 </Link>
               ))}
+            </section>
+
+            <section className="rounded-2xl border border-rose-200/80 bg-rose-50/60 p-5 space-y-3">
+              <div>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-rose-800">
+                  Zona peligrosa
+                </h2>
+                <p className="mt-1 text-xs text-rose-700/80">
+                  Elimina la cata, catadores, puntuaciones, notas, feedback y todos los
+                  enlaces. Los vinos del catálogo se conservan.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy === 'delete'}
+                onClick={() => void deleteTasting()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-800 disabled:opacity-40"
+              >
+                <Trash2 className="size-3.5" />
+                {busy === 'delete' ? 'Eliminando…' : 'Eliminar cata y todos sus datos'}
+              </button>
             </section>
           </>
         )}

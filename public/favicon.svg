@@ -1,6 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#1a432e"/>
-  <path d="M256 96c-48 72-88 128-88 184a88 88 0 0 0 176 0c0-56-40-112-88-184Z" fill="#f3f4f2" opacity=".95"/>
-  <path d="M256 300c-18 0-32 10-32 24v44h64v-44c0-14-14-24-32-24Z" fill="#1a432e"/>
-  <ellipse cx="256" cy="392" rx="56" ry="16" fill="#c9a227"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CATARIS">
+  <rect width="512" height="512" fill="#ffffff"/>
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#6b1a2a" stroke-width="28"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#6b1a2a" stroke-width="6"/>
+  <!-- Copa -->
+  <path fill="#6b1a2a" d="M214 150h84c4 0 8 4 8 9v28c0 38-26 70-58 78v46h22c6 0 10 4 10 10v10H232v-10c0-6 4-10 10-10h22v-46c-32-8-58-40-58-78v-28c0-5 4-9 8-9zm14 18v19c0 28 18 52 28 61 10-9 28-33 28-61v-19h-56z"/>
+  <!-- Uvas -->
+  <g fill="#6b1a2a">
+    <circle cx="298" cy="248" r="9"/>
+    <circle cx="312" cy="256" r="9"/>
+    <circle cx="298" cy="264" r="9"/>
+    <circle cx="286" cy="256" r="8"/>
+    <circle cx="310" cy="242" r="7"/>
+  </g>
+  <text x="256" y="360" text-anchor="middle" fill="#6b1a2a" font-family="Georgia, 'Times New Roman', serif" font-size="56" font-weight="700" letter-spacing="2">CATARIS</text>
 </svg>

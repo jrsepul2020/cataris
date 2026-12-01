@@ -4,6 +4,8 @@ import type { AmateurScoreMap, AmateurTagId } from '../data/amateurCriteria'
 import { amateurDone } from '../data/amateurCriteria'
 
 export type TasterMode = 'pro' | 'amateur'
+/** mixed = elige; pro = solo OIV; party = solo amateur guiada */
+export type TastingKind = 'mixed' | 'pro' | 'party'
 
 export interface ProWine {
   sample_id: string
@@ -31,6 +33,7 @@ export interface ProSession {
   participant_id: string
   display_name: string
   taster_mode: TasterMode | null
+  tasting_kind?: TastingKind
   tasting_id: string
   tasting_name: string
   status: 'open' | 'closed'
@@ -56,6 +59,8 @@ export interface ProAdminView {
   status: 'open' | 'closed'
   closed_at: string | null
   created_at: string
+  tasting_kind?: TastingKind
+  has_join_link?: boolean
   wines: ProWine[]
   participants: ProParticipantAdmin[]
   scores: Array<ProScore & { participant_id: string }>
@@ -65,7 +70,10 @@ export interface ProCreateResult {
   tasting_id: string
   name: string
   status: string
+  tasting_kind: TastingKind
   admin_token: string
+  join_token: string | null
+  open_join: boolean
   participants: Array<{
     id: string
     display_name: string
@@ -73,6 +81,25 @@ export interface ProCreateResult {
     access_token: string
   }>
   sample_ids: string[]
+}
+
+export interface ProJoinPeek {
+  tasting_id: string
+  tasting_name: string
+  tasting_kind: TastingKind
+  status: 'open' | 'closed'
+  participant_count: number
+  can_join: boolean
+}
+
+export interface ProJoinResult {
+  participant_id: string
+  display_name: string
+  access_token: string
+  tasting_id: string
+  tasting_name: string
+  tasting_kind: TastingKind
+  taster_mode: TasterMode | null
 }
 
 export interface ProTastingListItem {
@@ -96,7 +123,7 @@ export type ProAdminAuth =
 function rpcError(error: { message: string } | null): never {
   const msg = error?.message ?? 'Error desconocido'
   const code = msg.match(
-    /TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED|MODE_INVALID|MODE_LOCKED|MODE_REQUIRED|TAGS_INVALID|TASTING_NOT_FOUND|FEEDBACK_EMPTY|RESULTS_TOKEN_INVALID/,
+    /TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED|MODE_INVALID|MODE_LOCKED|MODE_REQUIRED|TAGS_INVALID|TASTING_NOT_FOUND|FEEDBACK_EMPTY|RESULTS_TOKEN_INVALID|JOIN_TOKEN_INVALID|KIND_INVALID|NAME_INVALID/,
   )?.[0]
   throw new Error(code ?? msg)
 }
@@ -144,13 +171,28 @@ export const proApi = {
     pin: string
     name: string
     sampleIds: string[]
-    participantNames: string[]
+    participantNames?: string[]
+    tastingKind?: TastingKind
+    openJoin?: boolean
   }) {
     return rpc<ProCreateResult>('pro_create_tasting', {
       p_pin: input.pin,
       p_name: input.name,
       p_sample_ids: input.sampleIds,
-      p_participant_names: input.participantNames,
+      p_participant_names: input.participantNames ?? [],
+      p_tasting_kind: input.tastingKind ?? 'mixed',
+      p_open_join: input.openJoin ?? true,
+    })
+  },
+
+  peekJoin(joinToken: string) {
+    return rpc<ProJoinPeek>('pro_peek_join', { p_join_token: joinToken })
+  },
+
+  joinTasting(joinToken: string, displayName: string) {
+    return rpc<ProJoinResult>('pro_join_tasting', {
+      p_join_token: joinToken,
+      p_display_name: displayName,
     })
   },
 
@@ -279,6 +321,19 @@ export const proApi = {
     )
   },
 
+  deleteTasting(auth: ProAdminAuth) {
+    if (auth.kind === 'token') {
+      return rpc<{ ok: boolean; tasting_id: string; name: string }>(
+        'pro_delete_tasting',
+        { p_admin_token: auth.adminToken },
+      )
+    }
+    return rpc<{ ok: boolean; tasting_id: string; name: string }>(
+      'pro_delete_tasting_by_pin',
+      { p_pin: auth.pin, p_tasting_id: auth.tastingId },
+    )
+  },
+
   addParticipant(auth: ProAdminAuth, displayName: string) {
     if (auth.kind === 'token') {
       return rpc<{
@@ -309,6 +364,19 @@ export const proApi = {
     return rpc<{ tasting_id: string; name: string; admin_token: string }>(
       'pro_admin_issue_admin_link_by_pin',
       { p_pin: pin, p_tasting_id: tastingId },
+    )
+  },
+
+  issueJoinLink(auth: ProAdminAuth) {
+    if (auth.kind === 'token') {
+      return rpc<{ tasting_id: string; name: string; join_token: string }>(
+        'pro_admin_issue_join_link',
+        { p_admin_token: auth.adminToken },
+      )
+    }
+    return rpc<{ tasting_id: string; name: string; join_token: string }>(
+      'pro_admin_issue_join_link_by_pin',
+      { p_pin: auth.pin, p_tasting_id: auth.tastingId },
     )
   },
 
@@ -361,6 +429,16 @@ export function adminPath(adminToken: string, section?: string): string {
 
 export function resultsLink(token: string): string {
   return `${window.location.origin}/resultados/${token}`
+}
+
+export function joinLink(token: string): string {
+  return `${window.location.origin}/unirse/${token}`
+}
+
+export function tastingKindLabel(kind: TastingKind | null | undefined): string {
+  if (kind === 'pro') return 'Profesional'
+  if (kind === 'party') return 'Party'
+  return 'Mixta'
 }
 
 export type ProAdminSection =

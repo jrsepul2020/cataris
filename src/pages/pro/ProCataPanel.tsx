@@ -72,6 +72,29 @@ export function ProCataPanel() {
     void load()
   }, [load])
 
+  // Cata profesional o Party: fijar modo automáticamente (sin pantalla de elección)
+  useEffect(() => {
+    if (!session || session.taster_mode || !session.can_edit) return
+    const kind = session.tasting_kind ?? 'mixed'
+    if (kind !== 'pro' && kind !== 'party') return
+    const mode: TasterMode = kind === 'pro' ? 'pro' : 'amateur'
+    let cancelled = false
+    setSavingMode(true)
+    void (async () => {
+      try {
+        await proApi.setTasterMode(token, mode)
+        if (!cancelled) await load()
+      } catch {
+        /* si falla, el usuario puede reintentar vía UI mixta no aplica; se queda cargando/error en panel */
+      } finally {
+        if (!cancelled) setSavingMode(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [session, token, load])
+
   async function confirmMode() {
     if (!picked || !session?.can_edit) return
     setSavingMode(true)
@@ -115,8 +138,20 @@ export function ProCataPanel() {
     )
   }
 
-  // Primera pantalla: elegir Profesional / Aficionado
+  // Primera pantalla: elegir Profesional / Aficionado (solo catas mixtas)
   if (!session.taster_mode) {
+    const kind = session.tasting_kind ?? 'mixed'
+    if (kind === 'pro' || kind === 'party' || savingMode) {
+      return (
+        <div className="min-h-dvh grid place-items-center bg-[#f4f3ef]">
+          <div className="text-center">
+            <div className="mx-auto size-10 rounded-full border-2 border-brand border-t-transparent animate-spin" />
+            <p className="mt-3 text-sm text-stone-500">Preparando tu cata…</p>
+          </div>
+        </div>
+      )
+    }
+
     return (
       <div className="min-h-dvh bg-[#f4f3ef]">
         <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">

@@ -4,22 +4,55 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { BrandMark } from '../../components/BrandMark'
 import { useApp } from '../../context/AppContext'
 import { getOrgPin, setOrgPin } from '../../lib/orgPin'
-import { gestionPath, participantLink, proApi } from '../../lib/proTasting'
+import {
+  gestionPath,
+  joinLink,
+  participantLink,
+  proApi,
+  type TastingKind,
+} from '../../lib/proTasting'
 import { wineName } from '../../lib/useSampleRows'
 import { isSupabaseConfigured } from '../../lib/supabase'
 
 const MAX_TASTERS = 50
 const MAX_WINES = 30
 
+const KINDS: Array<{ id: TastingKind; title: string; desc: string }> = [
+  {
+    id: 'mixed',
+    title: 'Mixta',
+    desc: 'Cada persona elige si cata como profesional (OIV) o aficionado (Party).',
+  },
+  {
+    id: 'pro',
+    title: 'Profesional',
+    desc: 'Solo ficha OIV. Ideal para concursos y catadores formados.',
+  },
+  {
+    id: 'party',
+    title: 'Party',
+    desc: 'Solo cata guiada 1–5. Ideal para aficionados y eventos divertidos.',
+  },
+]
+
 export function ProAdminCreate() {
-  const { samples } = useApp()
+  const { samples, addSample } = useApp()
   const navigate = useNavigate()
   const [name, setName] = useState('Concurso Privado CATARIS')
   const [pin, setPin] = useState(() => getOrgPin() ?? '')
+  const [kind, setKind] = useState<TastingKind>('pro')
+  const [openJoin, setOpenJoin] = useState(true)
   const [selected, setSelected] = useState<string[]>([])
-  const [names, setNames] = useState(['Catador 1', 'Catador 2', 'Catador 3'])
+  const [names, setNames] = useState<string[]>([])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [showAddWine, setShowAddWine] = useState(false)
+  const [wineNameInput, setWineNameInput] = useState('')
+  const [wineWinery, setWineWinery] = useState('')
+  const [wineVintage, setWineVintage] = useState('')
+  const [wineVariety, setWineVariety] = useState('')
+  const [addingWine, setAddingWine] = useState(false)
+  const [wineMsg, setWineMsg] = useState('')
 
   const sorted = useMemo(
     () => [...samples].sort((a, b) => a.sort_order - b.sort_order),
@@ -34,6 +67,48 @@ export function ProAdminCreate() {
     })
   }
 
+  async function addWineInline() {
+    setWineMsg('')
+    setError('')
+    const trimmed = wineNameInput.trim()
+    if (!trimmed) {
+      setWineMsg('Indica el nombre del vino.')
+      return
+    }
+    if (selected.length >= MAX_WINES) {
+      setWineMsg(`Máximo ${MAX_WINES} vinos por cata.`)
+      return
+    }
+    setAddingWine(true)
+    try {
+      const created = await addSample({
+        code: null,
+        name: trimmed,
+        winery: wineWinery.trim() || null,
+        vintage: wineVintage.trim() || null,
+        variety: wineVariety.trim() || null,
+        category: null,
+        notes: null,
+      })
+      setSelected((prev) =>
+        prev.includes(created.id) || prev.length >= MAX_WINES
+          ? prev
+          : [...prev, created.id],
+      )
+      setWineNameInput('')
+      setWineWinery('')
+      setWineVintage('')
+      setWineVariety('')
+      setShowAddWine(false)
+      setWineMsg(`Añadido y seleccionado: ${trimmed}`)
+      setTimeout(() => setWineMsg(''), 2500)
+    } catch (err) {
+      setWineMsg(err instanceof Error ? err.message : 'No se pudo añadir el vino.')
+    } finally {
+      setAddingWine(false)
+    }
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
@@ -46,12 +121,14 @@ export function ProAdminCreate() {
       return
     }
     if (selected.length < 1) {
-      setError('Selecciona al menos un vino ya registrado.')
+      setError('Añade o selecciona al menos un vino.')
       return
     }
-    if (names.length < 1 || names.some((n) => !n.trim())) {
-      setError('Indica el nombre de cada catador.')
-      return
+    if (!openJoin) {
+      if (names.length < 1 || names.some((n) => !n.trim())) {
+        setError('Indica el nombre de cada catador o activa el enlace compartido.')
+        return
+      }
     }
     setSaving(true)
     try {
@@ -59,13 +136,18 @@ export function ProAdminCreate() {
         pin,
         name: name.trim(),
         sampleIds: selected,
-        participantNames: names.map((n) => n.trim()),
+        participantNames: openJoin
+          ? names.map((n) => n.trim()).filter(Boolean)
+          : names.map((n) => n.trim()),
+        tastingKind: kind,
+        openJoin,
       })
       setOrgPin(pin)
       sessionStorage.setItem(
         `pro_admin_${created.tasting_id}`,
         JSON.stringify({
           admin_token: created.admin_token,
+          join_token: created.join_token,
           participants: created.participants,
         }),
       )
@@ -100,7 +182,7 @@ export function ProAdminCreate() {
             </p>
             <h1 className="mt-1 text-2xl font-black">Nueva cata privada</h1>
             <p className="mt-1 text-sm text-brand-muted/90">
-              Catadores y vinos a tu medida · enlaces cortos por WhatsApp
+              Mixta, profesional o Party · enlace de grupo o individuales
             </p>
           </div>
         </div>
@@ -111,10 +193,9 @@ export function ProAdminCreate() {
         className="max-w-3xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5"
       >
         <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-4 shadow-sm">
-          <div className="flex items-center gap-2 text-brand">
-            <BrandMark className="size-7" size="sm" />
-            <h2 className="text-sm font-extrabold uppercase tracking-wider">Datos de la cata</h2>
-          </div>
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+            Datos de la cata
+          </h2>
           <label className="block space-y-1.5">
             <span className="label">Nombre</span>
             <input className="field" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -132,60 +213,223 @@ export function ProAdminCreate() {
               required
               autoComplete="off"
             />
-            <span className="text-[11px] text-stone-400">Por defecto: 2468</span>
           </label>
         </section>
 
         <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-3 shadow-sm">
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-            Vinos ({selected.length}/{MAX_WINES})
+            Tipo de cata
           </h2>
-          <p className="text-xs text-stone-500">
-            Elige las muestras ya registradas. No se duplican.
-          </p>
-          <ul className="divide-y divide-stone-100 max-h-80 overflow-y-auto rounded-xl border border-stone-100">
-            {sorted.map((s) => {
-              const on = selected.includes(s.id)
+          <div className="space-y-2">
+            {KINDS.map((opt) => {
+              const active = kind === opt.id
               return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(s.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-stone-50 ${
-                      on ? 'bg-brand-soft' : ''
-                    }`}
-                  >
-                    <span
-                      className={`grid size-5 place-items-center rounded border text-[10px] font-black ${
-                        on ? 'bg-brand border-brand text-white' : 'border-stone-300 text-transparent'
-                      }`}
-                    >
-                      ✓
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-bold text-stone-900 truncate">{wineName(s)}</span>
-                      <span className="block text-xs text-stone-500 truncate">
-                        {[s.winery, s.vintage, s.code ? `#${s.code}` : null].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                  </button>
-                </li>
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setKind(opt.id)}
+                  className={`w-full text-left rounded-2xl border-2 p-4 transition ${
+                    active
+                      ? 'border-brand bg-brand-soft ring-2 ring-brand/20'
+                      : 'border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <p className="font-black text-stone-900">{opt.title}</p>
+                  <p className="mt-1 text-sm text-stone-500">{opt.desc}</p>
+                </button>
               )
             })}
-          </ul>
+          </div>
+        </section>
+
+        <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-4 shadow-sm">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+            Cómo invitar
+          </h2>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setOpenJoin(true)}
+              className={`w-full text-left rounded-2xl border-2 p-4 transition ${
+                openJoin
+                  ? 'border-brand bg-brand-soft ring-2 ring-brand/20'
+                  : 'border-stone-200 hover:border-stone-300'
+              }`}
+            >
+              <p className="font-black text-stone-900">Enlace compartido (recomendado)</p>
+              <p className="mt-1 text-sm text-stone-500">
+                Un solo enlace para WhatsApp/QR. Cada móvil escribe su nombre al entrar.
+                Ideal para 20 profesionales sin crear 20 enlaces.
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpenJoin(false)
+                setNames((prev) =>
+                  prev.length > 0 ? prev : ['Catador 1', 'Catador 2', 'Catador 3'],
+                )
+              }}
+              className={`w-full text-left rounded-2xl border-2 p-4 transition ${
+                !openJoin
+                  ? 'border-brand bg-brand-soft ring-2 ring-brand/20'
+                  : 'border-stone-200 hover:border-stone-300'
+              }`}
+            >
+              <p className="font-black text-stone-900">Enlaces individuales</p>
+              <p className="mt-1 text-sm text-stone-500">
+                Defines los nombres ahora y generas un enlace por catador.
+              </p>
+            </button>
+          </div>
+        </section>
+
+        <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                Vinos ({selected.length}/{MAX_WINES})
+              </h2>
+              <p className="mt-1 text-xs text-stone-500">
+                Añade vinos nuevos o elige del catálogo.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={selected.length >= MAX_WINES}
+              onClick={() => {
+                setShowAddWine((v) => !v)
+                setWineMsg('')
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+            >
+              <Plus className="size-3.5" />
+              {showAddWine ? 'Cerrar' : 'Añadir vino'}
+            </button>
+          </div>
+
+          {showAddWine && (
+            <div className="rounded-xl border border-brand/20 bg-brand-soft/40 p-4 space-y-3">
+              <p className="text-xs font-bold text-brand">Nuevo vino para esta cata</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-1.5 sm:col-span-2">
+                  <span className="label">Nombre *</span>
+                  <input
+                    className="field"
+                    value={wineNameInput}
+                    onChange={(e) => setWineNameInput(e.target.value)}
+                    placeholder="Ej. Revolosa Sauvignon Blanc"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="label">Bodega</span>
+                  <input
+                    className="field"
+                    value={wineWinery}
+                    onChange={(e) => setWineWinery(e.target.value)}
+                    placeholder="Ej. Revolosa"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="label">Añada</span>
+                  <input
+                    className="field"
+                    value={wineVintage}
+                    onChange={(e) => setWineVintage(e.target.value)}
+                    placeholder="Ej. 2023"
+                    inputMode="numeric"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block space-y-1.5 sm:col-span-2">
+                  <span className="label">Variedad</span>
+                  <input
+                    className="field"
+                    value={wineVariety}
+                    onChange={(e) => setWineVariety(e.target.value)}
+                    placeholder="Ej. Garnacha blanca"
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                disabled={addingWine || !wineNameInput.trim()}
+                onClick={() => void addWineInline()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+              >
+                <Plus className="size-3.5" />
+                {addingWine ? 'Guardando…' : 'Guardar y seleccionar'}
+              </button>
+            </div>
+          )}
+
+          {wineMsg && (
+            <p className="text-xs font-semibold text-brand">{wineMsg}</p>
+          )}
+
+          {sorted.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-stone-200 px-4 py-6 text-center text-sm text-stone-500">
+              Aún no hay vinos. Pulsa «Añadir vino» para crear el primero.
+            </p>
+          ) : (
+            <ul className="divide-y divide-stone-100 max-h-80 overflow-y-auto rounded-xl border border-stone-100">
+              {sorted.map((s) => {
+                const on = selected.includes(s.id)
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggle(s.id)}
+                      className={`w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-stone-50 ${
+                        on ? 'bg-brand-soft' : ''
+                      }`}
+                    >
+                      <span
+                        className={`grid size-5 place-items-center rounded border text-[10px] font-black ${
+                          on
+                            ? 'bg-brand border-brand text-white'
+                            : 'border-stone-300 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-bold text-stone-900 truncate">
+                          {wineName(s)}
+                        </span>
+                        <span className="block text-xs text-stone-500 truncate">
+                          {[s.winery, s.vintage, s.variety, s.code ? `#${s.code}` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </section>
 
         <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-3 shadow-sm">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-              Catadores ({names.length})
-            </h2>
+            <div>
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                {openJoin ? 'Nombres previos (opcional)' : `Catadores (${names.length})`}
+              </h2>
+              {openJoin && (
+                <p className="mt-1 text-xs text-stone-500">
+                  Puedes dejarlo vacío: se apuntarán con el enlace de grupo.
+                </p>
+              )}
+            </div>
             <button
               type="button"
               disabled={names.length >= MAX_TASTERS}
-              onClick={() =>
-                setNames((prev) => [...prev, `Catador ${prev.length + 1}`])
-              }
+              onClick={() => setNames((prev) => [...prev, `Catador ${prev.length + 1}`])}
               className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
             >
               <Plus className="size-3.5" />
@@ -202,11 +446,11 @@ export function ProAdminCreate() {
                     setNames((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))
                   }
                   placeholder={`Catador ${i + 1}`}
-                  required
+                  required={!openJoin}
                 />
                 <button
                   type="button"
-                  disabled={names.length <= 1}
+                  disabled={!openJoin && names.length <= 1}
                   onClick={() => setNames((prev) => prev.filter((_, j) => j !== i))}
                   className="size-11 shrink-0 grid place-items-center rounded-xl border border-stone-200 text-stone-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30"
                   aria-label={`Quitar catador ${i + 1}`}
@@ -215,6 +459,9 @@ export function ProAdminCreate() {
                 </button>
               </div>
             ))}
+            {openJoin && names.length === 0 && (
+              <p className="text-sm text-stone-400">Sin nombres previos · solo enlace de grupo.</p>
+            )}
           </div>
         </section>
 
@@ -227,13 +474,15 @@ export function ProAdminCreate() {
         <button
           type="submit"
           disabled={saving}
-          className="w-full sm:w-auto rounded-xl bg-[#8e2440] px-6 py-3.5 text-sm font-extrabold text-white shadow-md hover:brightness-110 disabled:opacity-60"
+          className="w-full sm:w-auto rounded-xl bg-brand px-6 py-3.5 text-sm font-extrabold text-white shadow-md hover:brightness-110 disabled:opacity-60"
         >
-          {saving ? 'Creando…' : 'Crear cata y generar enlaces'}
+          {saving ? 'Creando…' : 'Crear cata'}
         </button>
 
         <p className="text-[11px] text-stone-400 leading-relaxed">
-          Los enlaces serán cortos, p. ej. {participantLink('K7mQ2nXp9Ra')}
+          {openJoin
+            ? `Tras crear, copia el enlace de grupo (p. ej. ${joinLink('K7mQ2nXp9Ra')}).`
+            : `Los enlaces individuales serán cortos, p. ej. ${participantLink('K7mQ2nXp9Ra')}.`}
         </p>
       </form>
     </div>

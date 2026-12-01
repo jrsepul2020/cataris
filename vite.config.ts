@@ -19,9 +19,13 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
+        'favicon.svg',
         'favicon-32.png',
         'favicon-48.png',
         'apple-touch-icon.png',
+        'pwa-192.png',
+        'pwa-512.png',
+        'pwa-512-maskable.png',
         'brand/cataris-pro-128.png',
         'brand/cataris-pro-256.png',
       ],
@@ -31,7 +35,7 @@ export default defineConfig({
         description:
           'Aplicación PWA para catar y puntuar vino, aceite y espirituosos',
         theme_color: '#6b1a2a',
-        background_color: '#f4f3ef',
+        background_color: '#ffffff',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',
@@ -42,14 +46,16 @@ export default defineConfig({
             src: 'pwa-192.png',
             sizes: '192x192',
             type: 'image/png',
+            purpose: 'any',
           },
           {
             src: 'pwa-512.png',
             sizes: '512x512',
             type: 'image/png',
+            purpose: 'any',
           },
           {
-            src: 'pwa-512.png',
+            src: 'pwa-512-maskable.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
