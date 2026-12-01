@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { CheckCircle2, CircleDashed, Clock3, Wine } from 'lucide-react'
+import { Check, CheckCircle2, CircleDashed, Clock3, Wine } from 'lucide-react'
 import {
   nextPendingWineId,
   proApi,
   wineLabel,
   wineStatus,
   type ProSession,
+  type TasterMode,
   type WineEvalStatus,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
@@ -37,6 +38,9 @@ export function ProCataPanel() {
   const [session, setSession] = useState<ProSession | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [picked, setPicked] = useState<TasterMode | null>(null)
+  const [savingMode, setSavingMode] = useState(false)
+  const [modeError, setModeError] = useState('')
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -67,6 +71,27 @@ export function ProCataPanel() {
     void load()
   }, [load])
 
+  async function confirmMode() {
+    if (!picked || !session?.can_edit) return
+    setSavingMode(true)
+    setModeError('')
+    try {
+      await proApi.setTasterMode(token, picked)
+      await load()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Error'
+      setModeError(
+        msg === 'MODE_LOCKED'
+          ? 'Ya has empezado a puntuar; no puedes cambiar de modo.'
+          : msg === 'TASTING_CLOSED'
+            ? 'La cata está cerrada.'
+            : msg,
+      )
+    } finally {
+      setSavingMode(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-dvh grid place-items-center bg-[#f4f3ef]">
@@ -89,21 +114,124 @@ export function ProCataPanel() {
     )
   }
 
+  // Primera pantalla: elegir Profesional / Aficionado
+  if (!session.taster_mode) {
+    return (
+      <div className="min-h-dvh bg-[#f4f3ef]">
+        <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
+          <div className="max-w-lg mx-auto px-5 pt-12 pb-16 text-center">
+            <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+              CATARIS
+            </p>
+            <h1 className="mt-4 text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+              Hola, {session.display_name}
+            </h1>
+            <p className="mt-3 text-base text-white/90 font-semibold">
+              Hoy vamos a catar vinos.
+            </p>
+            <p className="mt-2 text-sm text-brand-muted">{session.tasting_name}</p>
+          </div>
+        </header>
+
+        <main className="max-w-lg mx-auto px-5 -mt-8 pb-16">
+          <section className="rounded-3xl bg-white border border-stone-200/80 shadow-sm p-6 sm:p-8">
+            <p className="text-sm font-bold text-stone-600 text-center">
+              Indica si eres profesional o aficionado
+            </p>
+
+            <div className="mt-5 space-y-3">
+              {(
+                [
+                  {
+                    id: 'pro' as const,
+                    title: 'Profesional',
+                    desc: 'Ficha OIV completa. Criterios técnicos y puntuación hasta 100.',
+                  },
+                  {
+                    id: 'amateur' as const,
+                    title: 'Aficionado',
+                    desc: 'Cata guiada sencilla. 7 criterios del 1 al 5, etiquetas y notas.',
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = picked === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={!session.can_edit}
+                    onClick={() => setPicked(opt.id)}
+                    className={`w-full text-left rounded-2xl border-2 p-4 transition ${
+                      active
+                        ? 'border-[#8e2440] bg-[#fdf2f5] ring-2 ring-[#8e2440]/20'
+                        : 'border-stone-200 hover:border-stone-300 bg-white'
+                    } disabled:opacity-60`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`mt-0.5 size-6 shrink-0 rounded-md border-2 grid place-items-center ${
+                          active
+                            ? 'border-[#8e2440] bg-[#8e2440] text-white'
+                            : 'border-stone-300 bg-white'
+                        }`}
+                        aria-hidden
+                      >
+                        {active && <Check className="size-3.5" strokeWidth={3} />}
+                      </span>
+                      <div>
+                        <p className="font-black text-stone-900">{opt.title}</p>
+                        <p className="mt-1 text-sm text-stone-500 leading-relaxed">{opt.desc}</p>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {modeError && (
+              <p className="mt-4 text-sm font-semibold text-rose-700 text-center">{modeError}</p>
+            )}
+
+            {!session.can_edit ? (
+              <p className="mt-5 text-center text-sm text-stone-500">
+                La cata está cerrada y aún no se eligió un modo para este enlace.
+              </p>
+            ) : (
+              <button
+                type="button"
+                disabled={!picked || savingMode}
+                onClick={() => void confirmMode()}
+                className="mt-6 w-full min-h-12 rounded-xl bg-[#8e2440] text-sm font-extrabold text-white disabled:opacity-40"
+              >
+                {savingMode ? 'Guardando…' : 'Continuar'}
+              </button>
+            )}
+          </section>
+        </main>
+      </div>
+    )
+  }
+
   const highlightId = session.can_edit ? nextPendingWineId(session) : null
   const allDone = session.wines.every((w) => wineStatus(session, w.sample_id) === 'done')
+  const isAmateur = session.taster_mode === 'amateur'
+  const maxPts = isAmateur ? 35 : 100
 
   return (
     <div className="min-h-dvh bg-[#f4f3ef]">
       <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-14">
           <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-            CATARIS PRO
+            CATARIS {isAmateur ? '· Cata amateur' : 'PRO'}
           </p>
           <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">
             {session.tasting_name}
           </h1>
           <p className="mt-2 text-sm text-brand-muted/90">
             Hola, <span className="font-bold text-white">{session.display_name}</span>
+            <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
+              {isAmateur ? 'Aficionado' : 'Profesional'}
+            </span>
             {session.status === 'closed' && (
               <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
                 Cata cerrada
@@ -124,7 +252,7 @@ export function ProCataPanel() {
             </p>
             <h2 className="mt-2 text-2xl font-black">Gracias por participar</h2>
             <p className="mt-2 text-sm text-[#f7c9d4] leading-relaxed">
-              Gracias por participar en esta experiencia CATARIS PRO. La organización
+              Gracias por participar en esta experiencia CATARIS. La organización
               publicará próximamente los resultados.
             </p>
             {session.can_edit && (
@@ -186,7 +314,16 @@ export function ProCataPanel() {
                             score?.completed ? 'text-[#b33a2e]' : 'text-stone-300'
                           }`}
                         >
-                          {score?.completed ? score.total : '—'}
+                          {score?.completed ? (
+                            <>
+                              {score.total}
+                              <span className="text-xs font-bold text-stone-400 ml-0.5">
+                                /{maxPts}
+                              </span>
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </span>
                       </div>
                     </div>

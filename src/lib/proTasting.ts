@@ -1,5 +1,9 @@
 import { supabase } from './supabase'
 import type { Medal, ScoreMap } from '../types'
+import type { AmateurScoreMap, AmateurTagId } from '../data/amateurCriteria'
+import { amateurDone } from '../data/amateurCriteria'
+
+export type TasterMode = 'pro' | 'amateur'
 
 export interface ProWine {
   sample_id: string
@@ -14,17 +18,19 @@ export interface ProWine {
 
 export interface ProScore {
   sample_id: string
-  criteria: ScoreMap
+  criteria: ScoreMap | AmateurScoreMap | Record<string, number>
   total: number
   medal: Medal | string | null
   completed: boolean
   notes: string
+  tags?: AmateurTagId[] | string[]
   updated_at?: string
 }
 
 export interface ProSession {
   participant_id: string
   display_name: string
+  taster_mode: TasterMode | null
   tasting_id: string
   tasting_name: string
   status: 'open' | 'closed'
@@ -38,6 +44,7 @@ export interface ProParticipantAdmin {
   id: string
   display_name: string
   sort_order: number
+  taster_mode: TasterMode | null
   revoked: boolean
   revoked_at: string | null
 }
@@ -67,9 +74,29 @@ export interface ProCreateResult {
   sample_ids: string[]
 }
 
+export interface ProTastingListItem {
+  tasting_id: string
+  name: string
+  status: 'open' | 'closed'
+  created_at: string
+  closed_at: string | null
+  wine_count: number
+  participant_count: number
+  completed_scores: number
+  pro_count: number
+  amateur_count: number
+}
+
+/** Acceso al panel: enlace admin clásico o PIN + tasting_id (listado). */
+export type ProAdminAuth =
+  | { kind: 'token'; adminToken: string }
+  | { kind: 'pin'; pin: string; tastingId: string }
+
 function rpcError(error: { message: string } | null): never {
   const msg = error?.message ?? 'Error desconocido'
-  const code = msg.match(/TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED/)?.[0]
+  const code = msg.match(
+    /TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED|MODE_INVALID|MODE_LOCKED|MODE_REQUIRED|TAGS_INVALID|TASTING_NOT_FOUND/,
+  )?.[0]
   throw new Error(code ?? msg)
 }
 
@@ -90,6 +117,11 @@ export function wineStatus(session: ProSession, sampleId: string): WineEvalStatu
   const sc = scoreForWine(session, sampleId)
   if (!sc) return 'todo'
   if (sc.completed) return 'done'
+  if (session.taster_mode === 'amateur') {
+    const n = amateurDone(sc.criteria as AmateurScoreMap)
+    const tags = sc.tags?.length ?? 0
+    return n > 0 || tags > 0 ? 'progress' : 'todo'
+  }
   const n = Object.keys(sc.criteria ?? {}).length
   return n > 0 ? 'progress' : 'todo'
 }
@@ -125,14 +157,22 @@ export const proApi = {
     return rpc<ProSession>('pro_open_session', { p_token: token })
   },
 
+  setTasterMode(token: string, mode: TasterMode) {
+    return rpc<{ participant_id: string; display_name: string; taster_mode: TasterMode }>(
+      'pro_set_taster_mode',
+      { p_token: token, p_mode: mode },
+    )
+  },
+
   upsertScore(input: {
     token: string
     sampleId: string
-    criteria: ScoreMap
+    criteria: ScoreMap | AmateurScoreMap | Record<string, number>
     notes: string
     total: number
     medal: string
     completed: boolean
+    tags?: AmateurTagId[] | string[]
   }) {
     return rpc<ProScore>('pro_upsert_score', {
       p_token: input.token,
@@ -142,50 +182,116 @@ export const proApi = {
       p_total: input.total,
       p_medal: input.medal,
       p_completed: input.completed,
+      p_tags: input.tags ?? [],
     })
+  },
+
+  listTastings(pin: string) {
+    return rpc<{ tastings: ProTastingListItem[] }>('pro_list_tastings', { p_pin: pin })
   },
 
   adminOpen(adminToken: string) {
     return rpc<ProAdminView>('pro_admin_open', { p_admin_token: adminToken })
   },
 
-  revokeParticipant(adminToken: string, participantId: string) {
+  adminOpenByPin(pin: string, tastingId: string) {
+    return rpc<ProAdminView>('pro_admin_open_by_pin', {
+      p_pin: pin,
+      p_tasting_id: tastingId,
+    })
+  },
+
+  adminOpenWith(auth: ProAdminAuth) {
+    return auth.kind === 'token'
+      ? this.adminOpen(auth.adminToken)
+      : this.adminOpenByPin(auth.pin, auth.tastingId)
+  },
+
+  revokeParticipant(auth: ProAdminAuth, participantId: string) {
+    if (auth.kind === 'token') {
+      return rpc<{ participant_id: string; revoked: boolean }>(
+        'pro_admin_revoke_participant',
+        { p_admin_token: auth.adminToken, p_participant_id: participantId },
+      )
+    }
     return rpc<{ participant_id: string; revoked: boolean }>(
-      'pro_admin_revoke_participant',
-      { p_admin_token: adminToken, p_participant_id: participantId },
+      'pro_admin_revoke_participant_by_pin',
+      {
+        p_pin: auth.pin,
+        p_tasting_id: auth.tastingId,
+        p_participant_id: participantId,
+      },
     )
   },
 
-  issueLink(adminToken: string, participantId: string) {
+  issueLink(auth: ProAdminAuth, participantId: string) {
+    if (auth.kind === 'token') {
+      return rpc<{
+        participant_id: string
+        display_name: string
+        access_token: string
+        revoked: boolean
+      }>('pro_admin_issue_participant_link', {
+        p_admin_token: auth.adminToken,
+        p_participant_id: participantId,
+      })
+    }
     return rpc<{
       participant_id: string
       display_name: string
       access_token: string
       revoked: boolean
-    }>('pro_admin_issue_participant_link', {
-      p_admin_token: adminToken,
+    }>('pro_admin_issue_participant_link_by_pin', {
+      p_pin: auth.pin,
+      p_tasting_id: auth.tastingId,
       p_participant_id: participantId,
     })
   },
 
-  closeTasting(adminToken: string) {
+  closeTasting(auth: ProAdminAuth) {
+    if (auth.kind === 'token') {
+      return rpc<{ tasting_id: string; status: string; closed_at: string }>(
+        'pro_close_tasting',
+        { p_admin_token: auth.adminToken },
+      )
+    }
     return rpc<{ tasting_id: string; status: string; closed_at: string }>(
-      'pro_close_tasting',
-      { p_admin_token: adminToken },
+      'pro_close_tasting_by_pin',
+      { p_pin: auth.pin, p_tasting_id: auth.tastingId },
     )
   },
 
-  addParticipant(adminToken: string, displayName: string) {
+  addParticipant(auth: ProAdminAuth, displayName: string) {
+    if (auth.kind === 'token') {
+      return rpc<{
+        participant_id: string
+        display_name: string
+        sort_order: number
+        access_token: string
+        revoked: boolean
+      }>('pro_admin_add_participant', {
+        p_admin_token: auth.adminToken,
+        p_display_name: displayName,
+      })
+    }
     return rpc<{
       participant_id: string
       display_name: string
       sort_order: number
       access_token: string
       revoked: boolean
-    }>('pro_admin_add_participant', {
-      p_admin_token: adminToken,
+    }>('pro_admin_add_participant_by_pin', {
+      p_pin: auth.pin,
+      p_tasting_id: auth.tastingId,
       p_display_name: displayName,
     })
+  },
+
+  issueAdminLink(pin: string, tastingId: string) {
+    return rpc<{ tasting_id: string; name: string; admin_token: string }>(
+      'pro_admin_issue_admin_link_by_pin',
+      { p_pin: pin, p_tasting_id: tastingId },
+    )
   },
 
   setAdminPin(oldPin: string, newPin: string) {
@@ -206,4 +312,8 @@ export function participantLink(token: string): string {
 
 export function adminLink(token: string): string {
   return `${window.location.origin}/pro/admin/${token}`
+}
+
+export function gestionPath(tastingId: string): string {
+  return `/pro/gestion/${tastingId}`
 }

@@ -1,3 +1,5 @@
+import { clearOrgPin } from './orgPin'
+
 const KEY = 'cataris_app_unlocked'
 
 /** Sesión de navegador desbloqueada (no es autenticación fuerte; evita acceso casual) */
@@ -15,4 +17,5 @@ export function unlockApp(): void {
 
 export function lockApp(): void {
   sessionStorage.removeItem(KEY)
+  clearOrgPin()
 }

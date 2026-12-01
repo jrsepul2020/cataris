@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Ban,
@@ -11,18 +11,54 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import {
+  AMATEUR_TAGS,
+  tagLabel,
+  type AmateurTagId,
+} from '../../data/amateurCriteria'
+import { getOrgPin } from '../../lib/orgPin'
+import {
   adminLink,
   participantLink,
   proApi,
   wineLabel,
+  type ProAdminAuth,
   type ProAdminView,
+  type ProParticipantAdmin,
+  type TasterMode,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
 
 type IssuedLinks = Record<string, string>
 
+function modeLabel(mode: TasterMode | null): string {
+  if (mode === 'pro') return 'Profesional'
+  if (mode === 'amateur') return 'Aficionado'
+  return 'Sin elegir'
+}
+
+function buildMatrix(
+  view: ProAdminView,
+  participants: ProParticipantAdmin[],
+) {
+  return view.wines.map((w) => {
+    const cells = participants.map((p) => {
+      const sc = view.scores.find(
+        (s) => s.participant_id === p.id && s.sample_id === w.sample_id,
+      )
+      return sc?.completed ? sc.total : null
+    })
+    const nums = cells.filter((n): n is number => n != null)
+    const avg =
+      nums.length > 0
+        ? Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10
+        : null
+    return { wine: w, cells, avg }
+  })
+}
+
 export function ProAdminDashboard() {
-  const { adminToken = '' } = useParams()
+  const { adminToken, tastingId } = useParams()
+  const navigate = useNavigate()
   const [view, setView] = useState<ProAdminView | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -30,6 +66,14 @@ export function ProAdminDashboard() {
   const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState('')
   const [newName, setNewName] = useState('')
+  const [shareAdminUrl, setShareAdminUrl] = useState('')
+
+  const auth: ProAdminAuth | null = useMemo(() => {
+    if (adminToken) return { kind: 'token', adminToken }
+    const pin = getOrgPin()
+    if (tastingId && pin) return { kind: 'pin', pin, tastingId }
+    return null
+  }, [adminToken, tastingId])
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -37,21 +81,31 @@ export function ProAdminDashboard() {
       setLoading(false)
       return
     }
+    if (!auth) {
+      setError(
+        tastingId
+          ? 'PIN_REQUIRED'
+          : 'ADMIN_TOKEN_INVALID',
+      )
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError('')
     try {
-      const data = await proApi.adminOpen(adminToken)
+      const data = await proApi.adminOpenWith(auth)
       setView(data)
-      // Recuperar tokens emitidos en esta sesión de navegador (si se acaba de crear)
       try {
         const raw = sessionStorage.getItem(`pro_admin_${data.tasting_id}`)
         if (raw) {
           const parsed = JSON.parse(raw) as {
             participants?: Array<{ id: string; access_token: string }>
+            admin_token?: string
           }
           const map: IssuedLinks = {}
           for (const p of parsed.participants ?? []) map[p.id] = p.access_token
           setLinks((prev) => ({ ...map, ...prev }))
+          if (parsed.admin_token) setShareAdminUrl(adminLink(parsed.admin_token))
         }
       } catch {
         /* ignore */
@@ -62,35 +116,69 @@ export function ProAdminDashboard() {
     } finally {
       setLoading(false)
     }
-  }, [adminToken])
+  }, [auth, tastingId])
 
   useEffect(() => {
+    if (!auth && tastingId && !getOrgPin()) {
+      navigate('/pro', { replace: true })
+      return
+    }
     void load()
-  }, [load])
+  }, [load, auth, tastingId, navigate])
 
-  const matrix = useMemo(() => {
+  const proParts = useMemo(
+    () => (view?.participants ?? []).filter((p) => p.taster_mode === 'pro'),
+    [view],
+  )
+  const amateurParts = useMemo(
+    () => (view?.participants ?? []).filter((p) => p.taster_mode === 'amateur'),
+    [view],
+  )
+
+  const proMatrix = useMemo(
+    () => (view ? buildMatrix(view, proParts) : []),
+    [view, proParts],
+  )
+  const amateurMatrix = useMemo(
+    () => (view ? buildMatrix(view, amateurParts) : []),
+    [view, amateurParts],
+  )
+
+  const proRanking = useMemo(
+    () =>
+      [...proMatrix]
+        .filter((r) => r.avg != null)
+        .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0)),
+    [proMatrix],
+  )
+  const amateurRanking = useMemo(
+    () =>
+      [...amateurMatrix]
+        .filter((r) => r.avg != null)
+        .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0)),
+    [amateurMatrix],
+  )
+
+  const tagCloud = useMemo(() => {
     if (!view) return []
-    return view.wines.map((w) => {
-      const cells = view.participants.map((p) => {
-        const sc = view.scores.find(
-          (s) => s.participant_id === p.id && s.sample_id === w.sample_id,
-        )
-        return sc?.completed ? sc.total : null
-      })
-      const nums = cells.filter((n): n is number => n != null)
-      const avg =
-        nums.length > 0
-          ? Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10
-          : null
-      return { wine: w, cells, avg }
-    })
+    const counts = new Map<string, number>()
+    for (const s of view.scores) {
+      if (!s.completed) continue
+      const part = view.participants.find((p) => p.id === s.participant_id)
+      if (part?.taster_mode !== 'amateur') continue
+      for (const t of s.tags ?? []) {
+        counts.set(t, (counts.get(t) ?? 0) + 1)
+      }
+    }
+    return [...counts.entries()]
+      .map(([id, count]) => ({
+        id,
+        count,
+        label: tagLabel(id),
+        icon: AMATEUR_TAGS.find((t) => t.id === id)?.icon ?? '',
+      }))
+      .sort((a, b) => b.count - a.count)
   }, [view])
-
-  const ranking = useMemo(() => {
-    return [...matrix]
-      .filter((r) => r.avg != null)
-      .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0))
-  }, [matrix])
 
   async function copy(text: string, key: string) {
     await navigator.clipboard.writeText(text)
@@ -98,24 +186,42 @@ export function ProAdminDashboard() {
     setTimeout(() => setCopied(''), 1800)
   }
 
+  function persistLinks(
+    tastingIdKey: string,
+    nextParticipants: Array<{ id: string; access_token: string; display_name?: string }>,
+  ) {
+    const raw = sessionStorage.getItem(`pro_admin_${tastingIdKey}`)
+    const parsed = raw ? JSON.parse(raw) : {}
+    sessionStorage.setItem(
+      `pro_admin_${tastingIdKey}`,
+      JSON.stringify({
+        ...parsed,
+        admin_token:
+          auth?.kind === 'token'
+            ? auth.adminToken
+            : typeof parsed.admin_token === 'string'
+              ? parsed.admin_token
+              : undefined,
+        participants: nextParticipants,
+      }),
+    )
+  }
+
   async function issue(participantId: string) {
+    if (!auth) return
     setBusy(participantId)
     try {
-      const res = await proApi.issueLink(adminToken, participantId)
+      const res = await proApi.issueLink(auth, participantId)
       setLinks((prev) => ({ ...prev, [participantId]: res.access_token }))
-      // actualizar sessionStorage
       if (view) {
         const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
-        const parsed = raw ? JSON.parse(raw) : { admin_token: adminToken, participants: [] }
+        const parsed = raw ? JSON.parse(raw) : { participants: [] }
         const parts = Array.isArray(parsed.participants) ? parsed.participants : []
         const next = [
           ...parts.filter((p: { id: string }) => p.id !== participantId),
           { id: participantId, access_token: res.access_token, display_name: res.display_name },
         ]
-        sessionStorage.setItem(
-          `pro_admin_${view.tasting_id}`,
-          JSON.stringify({ ...parsed, admin_token: adminToken, participants: next }),
-        )
+        persistLinks(view.tasting_id, next)
       }
       await load()
     } catch (e) {
@@ -126,11 +232,12 @@ export function ProAdminDashboard() {
   }
 
   async function revoke(participantId: string, name: string) {
+    if (!auth) return
     if (!window.confirm(`¿Revocar el enlace de «${name}»? Ya no podrá puntuar con el enlace actual.`))
       return
     setBusy(participantId)
     try {
-      await proApi.revokeParticipant(adminToken, participantId)
+      await proApi.revokeParticipant(auth, participantId)
       setLinks((prev) => {
         const next = { ...prev }
         delete next[participantId]
@@ -145,27 +252,25 @@ export function ProAdminDashboard() {
   }
 
   async function addTaster() {
+    if (!auth) return
     const name = newName.trim()
     if (!name) return
     setBusy('add')
     try {
-      const res = await proApi.addParticipant(adminToken, name)
+      const res = await proApi.addParticipant(auth, name)
       setLinks((prev) => ({ ...prev, [res.participant_id]: res.access_token }))
       if (view) {
         const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
-        const parsed = raw ? JSON.parse(raw) : { admin_token: adminToken, participants: [] }
+        const parsed = raw ? JSON.parse(raw) : { participants: [] }
         const parts = Array.isArray(parsed.participants) ? parsed.participants : []
-        sessionStorage.setItem(
-          `pro_admin_${view.tasting_id}`,
-          JSON.stringify({
-            ...parsed,
-            admin_token: adminToken,
-            participants: [
-              ...parts,
-              { id: res.participant_id, access_token: res.access_token, display_name: res.display_name },
-            ],
-          }),
-        )
+        persistLinks(view.tasting_id, [
+          ...parts,
+          {
+            id: res.participant_id,
+            access_token: res.access_token,
+            display_name: res.display_name,
+          },
+        ])
       }
       setNewName('')
       await load()
@@ -177,6 +282,7 @@ export function ProAdminDashboard() {
   }
 
   async function closeTasting() {
+    if (!auth) return
     if (
       !window.confirm(
         '¿Cerrar la cata? Los catadores no podrán modificar puntuaciones. Esta acción se valida en el servidor.',
@@ -185,8 +291,40 @@ export function ProAdminDashboard() {
       return
     setBusy('close')
     try {
-      await proApi.closeTasting(adminToken)
+      await proApi.closeTasting(auth)
       await load()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function regenerateAdminLink() {
+    const pin = getOrgPin()
+    const id = view?.tasting_id ?? tastingId
+    if (!pin || !id) {
+      window.alert('Necesitas el PIN de organización (vuelve a Catas privadas).')
+      return
+    }
+    if (
+      !window.confirm(
+        '¿Generar un nuevo enlace admin? El enlace admin anterior dejará de funcionar. El acceso por PIN y listado no se ve afectado.',
+      )
+    )
+      return
+    setBusy('admin-link')
+    try {
+      const res = await proApi.issueAdminLink(pin, id)
+      const url = adminLink(res.admin_token)
+      setShareAdminUrl(url)
+      const raw = sessionStorage.getItem(`pro_admin_${id}`)
+      const parsed = raw ? JSON.parse(raw) : { participants: [] }
+      sessionStorage.setItem(
+        `pro_admin_${id}`,
+        JSON.stringify({ ...parsed, admin_token: res.admin_token }),
+      )
+      await copy(url, 'admin')
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
     } finally {
@@ -197,25 +335,24 @@ export function ProAdminDashboard() {
   function summaryText() {
     if (!view) return ''
     const lines = [
-      `CATARIS PRO — ${view.name}`,
+      `CATARIS — ${view.name}`,
       `Estado: ${view.status === 'closed' ? 'Cerrada' : 'Abierta'}`,
       '',
-      'Clasificación (media):',
-      ...ranking.map(
+      '— Profesionales (sobre 100) —',
+      ...proRanking.map(
         (r, i) => `${i + 1}. ${wineLabel(r.wine)} — ${r.avg?.toLocaleString('es-ES')} pts`,
       ),
+      ...(proRanking.length === 0 ? ['(sin medias aún)'] : []),
       '',
-      'Detalle por catador:',
-      ...view.wines.flatMap((w) => {
-        const row = matrix.find((m) => m.wine.sample_id === w.sample_id)!
-        return [
-          wineLabel(w),
-          ...view.participants.map((p, i) => {
-            const t = row.cells[i]
-            return `  ${p.display_name}: ${t == null ? '—' : t}`
-          }),
-        ]
-      }),
+      '— Aficionados (sobre 35) —',
+      ...amateurRanking.map(
+        (r, i) => `${i + 1}. ${wineLabel(r.wine)} — ${r.avg?.toLocaleString('es-ES')} pts`,
+      ),
+      ...(amateurRanking.length === 0 ? ['(sin medias aún)'] : []),
+      '',
+      'Etiquetas más mencionadas:',
+      ...tagCloud.slice(0, 8).map((t) => `  ${t.label}: ${t.count}`),
+      ...(tagCloud.length === 0 ? ['  (ninguna)'] : []),
     ]
     return lines.join('\n')
   }
@@ -229,20 +366,29 @@ export function ProAdminDashboard() {
   }
 
   if (error || !view) {
+    const msg =
+      error === 'ADMIN_TOKEN_INVALID'
+        ? 'Enlace admin incorrecto.'
+        : error === 'PIN_REQUIRED' || error === 'PIN_INVALID'
+          ? 'Introduce el PIN en Catas privadas para abrir esta cata.'
+          : error === 'TASTING_NOT_FOUND'
+            ? 'No se encontró esta cata.'
+            : error
     return (
       <div className="min-h-dvh grid place-items-center p-6 bg-[#f4f3ef]">
         <div className="max-w-md text-center rounded-3xl bg-white border p-8">
           <p className="font-black text-lg">Acceso de administración no válido</p>
-          <p className="mt-2 text-sm text-stone-500">
-            {error === 'ADMIN_TOKEN_INVALID' ? 'Token incorrecto.' : error}
-          </p>
+          <p className="mt-2 text-sm text-stone-500">{msg}</p>
           <Link to="/pro" className="mt-4 inline-flex text-sm font-bold text-brand">
-            Crear una cata
+            Ir a Catas privadas
           </Link>
         </div>
       </div>
     )
   }
+
+  const adminShare =
+    auth?.kind === 'token' ? adminLink(auth.adminToken) : shareAdminUrl || null
 
   return (
     <div className="min-h-full bg-[#f4f3ef]">
@@ -266,14 +412,26 @@ export function ProAdminDashboard() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void copy(adminLink(adminToken), 'admin')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25"
-              >
-                {copied === 'admin' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                Copiar enlace admin
-              </button>
+              {adminShare ? (
+                <button
+                  type="button"
+                  onClick={() => void copy(adminShare, 'admin')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25"
+                >
+                  {copied === 'admin' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                  Copiar enlace admin
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy === 'admin-link'}
+                  onClick={() => void regenerateAdminLink()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25"
+                >
+                  <Link2 className="size-3.5" />
+                  Generar enlace admin
+                </button>
+              )}
               {view.status === 'open' && (
                 <button
                   type="button"
@@ -291,7 +449,6 @@ export function ProAdminDashboard() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5">
-        {/* Catadores */}
         <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-stone-100 space-y-3">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
@@ -334,7 +491,12 @@ export function ProAdminDashboard() {
                 <li key={p.id} className="px-5 py-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="font-bold text-stone-900">{p.display_name}</p>
+                      <p className="font-bold text-stone-900">
+                        {p.display_name}
+                        <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-stone-600">
+                          {modeLabel(p.taster_mode)}
+                        </span>
+                      </p>
                       <p className="text-xs text-stone-500">
                         {scored}/{view.wines.length} vinos completados
                         {p.revoked && (
@@ -392,11 +554,45 @@ export function ProAdminDashboard() {
           </ul>
         </section>
 
-        {/* Comparativa */}
+        <CompareSection
+          title="Comparativa profesionales"
+          subtitle="Escala OIV · máximo 100"
+          participants={proParts}
+          matrix={proMatrix}
+          emptyHint="Aún no hay catadores en modo profesional con puntuaciones."
+        />
+
+        <CompareSection
+          title="Comparativa aficionados"
+          subtitle="Cata guiada · máximo 35"
+          participants={amateurParts}
+          matrix={amateurMatrix}
+          emptyHint="Aún no hay catadores en modo aficionado con puntuaciones."
+        />
+
+        {tagCloud.length > 0 && (
+          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500 mb-3">
+              Etiquetas más mencionadas
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {tagCloud.map((t) => (
+                <span
+                  key={t.id}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-sm font-bold text-stone-700"
+                >
+                  {t.icon} {t.label}
+                  <span className="tabular-nums text-stone-400">×{t.count}</span>
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-stone-100 flex items-center justify-between gap-3">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-              Comparativa
+              Puntuaciones y notas
             </h2>
             <button
               type="button"
@@ -406,48 +602,6 @@ export function ProAdminDashboard() {
               {copied === 'summary' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
               Copiar resumen
             </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[640px]">
-              <thead>
-                <tr className="bg-brand text-white/90 text-left text-[11px] font-extrabold uppercase tracking-wider">
-                  <th className="px-4 py-3">Vino</th>
-                  {view.participants.map((p) => (
-                    <th key={p.id} className="px-3 py-3">
-                      {p.display_name}
-                    </th>
-                  ))}
-                  <th className="px-4 py-3 text-right">Media</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {matrix.map((row) => (
-                  <tr key={row.wine.sample_id} className="hover:bg-stone-50/80">
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-stone-900">{wineLabel(row.wine)}</p>
-                      <p className="text-xs text-stone-500">{row.wine.winery || '—'}</p>
-                    </td>
-                    {row.cells.map((t, i) => (
-                      <td key={i} className="px-3 py-3 font-black tabular-nums text-[#b33a2e]">
-                        {t == null ? <span className="text-stone-300 font-semibold">—</span> : t}
-                      </td>
-                    ))}
-                    <td className="px-4 py-3 text-right font-black tabular-nums text-stone-800">
-                      {row.avg == null ? '—' : row.avg.toLocaleString('es-ES')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Notas individuales */}
-        <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-stone-100">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-              Puntuaciones y notas
-            </h2>
           </div>
           {view.scores.filter((s) => s.completed).length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-stone-500">
@@ -460,14 +614,38 @@ export function ProAdminDashboard() {
                 .map((s) => {
                   const p = view.participants.find((x) => x.id === s.participant_id)
                   const w = view.wines.find((x) => x.sample_id === s.sample_id)
+                  const tags = (s.tags ?? []) as AmateurTagId[]
                   return (
                     <li key={`${s.participant_id}-${s.sample_id}`} className="px-5 py-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="font-bold text-stone-900">
                           {p?.display_name} · {w ? wineLabel(w) : 'Vino'}
+                          <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wide text-stone-400">
+                            {modeLabel(p?.taster_mode ?? null)}
+                          </span>
                         </p>
-                        <p className="text-xl font-black tabular-nums text-[#b33a2e]">{s.total}</p>
+                        <p className="text-xl font-black tabular-nums text-[#b33a2e]">
+                          {s.total}
+                          <span className="text-xs font-bold text-stone-400 ml-1">
+                            /{p?.taster_mode === 'amateur' ? 35 : 100}
+                          </span>
+                        </p>
                       </div>
+                      {tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {tags.map((id) => {
+                            const def = AMATEUR_TAGS.find((t) => t.id === id)
+                            return (
+                              <span
+                                key={id}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#fbe7ec] px-2 py-0.5 text-[11px] font-bold text-[#8e2440]"
+                              >
+                                {def?.icon} {def?.label ?? id}
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )}
                       {s.notes?.trim() && (
                         <p className="mt-2 text-sm text-stone-600 bg-stone-50 rounded-xl px-3 py-2">
                           {s.notes}
@@ -480,30 +658,118 @@ export function ProAdminDashboard() {
           )}
         </section>
 
-        {ranking.length > 0 && (
-          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500 mb-3">
-              Clasificación por media
-            </h2>
-            <ol className="space-y-2">
-              {ranking.map((r, i) => (
-                <li
-                  key={r.wine.sample_id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3"
-                >
-                  <span className="font-bold text-stone-900">
-                    <span className="text-stone-400 mr-2 tabular-nums">{i + 1}.</span>
-                    {wineLabel(r.wine)}
-                  </span>
-                  <span className="text-xl font-black tabular-nums text-[#b33a2e]">
-                    {r.avg?.toLocaleString('es-ES')}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
+        {(proRanking.length > 0 || amateurRanking.length > 0) && (
+          <div className="grid gap-5 md:grid-cols-2">
+            {proRanking.length > 0 && (
+              <RankingCard title="Clasificación profesionales" ranking={proRanking} max={100} />
+            )}
+            {amateurRanking.length > 0 && (
+              <RankingCard title="Clasificación aficionados" ranking={amateurRanking} max={35} />
+            )}
+          </div>
         )}
       </div>
     </div>
+  )
+}
+
+function CompareSection({
+  title,
+  subtitle,
+  participants,
+  matrix,
+  emptyHint,
+}: {
+  title: string
+  subtitle: string
+  participants: ProParticipantAdmin[]
+  matrix: ReturnType<typeof buildMatrix>
+  emptyHint: string
+}) {
+  if (participants.length === 0) {
+    return (
+      <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
+        <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">{title}</h2>
+        <p className="mt-1 text-xs text-stone-400">{subtitle}</p>
+        <p className="mt-4 text-sm text-stone-500">{emptyHint}</p>
+      </section>
+    )
+  }
+
+  return (
+    <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
+      <div className="px-5 py-4 border-b border-stone-100">
+        <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">{title}</h2>
+        <p className="mt-1 text-xs text-stone-400">{subtitle}</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[480px]">
+          <thead>
+            <tr className="bg-brand text-white/90 text-left text-[11px] font-extrabold uppercase tracking-wider">
+              <th className="px-4 py-3">Vino</th>
+              {participants.map((p) => (
+                <th key={p.id} className="px-3 py-3">
+                  {p.display_name}
+                </th>
+              ))}
+              <th className="px-4 py-3 text-right">Media</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {matrix.map((row) => (
+              <tr key={row.wine.sample_id} className="hover:bg-stone-50/80">
+                <td className="px-4 py-3">
+                  <p className="font-bold text-stone-900">{wineLabel(row.wine)}</p>
+                  <p className="text-xs text-stone-500">{row.wine.winery || '—'}</p>
+                </td>
+                {row.cells.map((t, i) => (
+                  <td key={i} className="px-3 py-3 font-black tabular-nums text-[#b33a2e]">
+                    {t == null ? <span className="text-stone-300 font-semibold">—</span> : t}
+                  </td>
+                ))}
+                <td className="px-4 py-3 text-right font-black tabular-nums text-stone-800">
+                  {row.avg == null ? '—' : row.avg.toLocaleString('es-ES')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function RankingCard({
+  title,
+  ranking,
+  max,
+}: {
+  title: string
+  ranking: ReturnType<typeof buildMatrix>
+  max: number
+}) {
+  return (
+    <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
+      <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500 mb-1">
+        {title}
+      </h2>
+      <p className="text-xs text-stone-400 mb-3">Máximo {max} puntos</p>
+      <ol className="space-y-2">
+        {ranking.map((r, i) => (
+          <li
+            key={r.wine.sample_id}
+            className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3"
+          >
+            <span className="font-bold text-stone-900">
+              <span className="text-stone-400 mr-2 tabular-nums">{i + 1}.</span>
+              {wineLabel(r.wine)}
+            </span>
+            <span className="text-xl font-black tabular-nums text-[#b33a2e]">
+              {r.avg?.toLocaleString('es-ES')}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

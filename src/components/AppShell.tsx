@@ -32,7 +32,7 @@ const NAV: NavItem[] = [
   { to: '/muestras', label: 'Muestras', short: 'Muestras', icon: Grape },
   { to: '/analisis', label: 'Análisis sensorial', short: 'Análisis', icon: Radar },
   { to: '/registrar', label: 'Registrar muestras', short: 'Registrar', icon: PlusCircle, desktopOnly: true },
-  { to: '/pro', label: 'CATARIS PRO', short: 'PRO', icon: Shield, desktopOnly: true },
+  { to: '/pro', label: 'Catas privadas', short: 'Privadas', icon: Shield },
   { to: '/configuracion', label: 'Configuración', short: 'Ajustes', icon: Settings },
 ]
 
@@ -136,7 +136,7 @@ export function AppShell() {
       {/* Bottom nav: oculto en ficha (pantalla completa) */}
       {!isFicha && (
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-stone-200/80 bg-white/95 backdrop-blur-md safe-bottom">
-          <div className="mx-auto max-w-xl grid grid-cols-6">
+          <div className="mx-auto max-w-xl grid grid-cols-7">
             {NAV.filter((n) => !n.desktopOnly).map(({ to, short, icon: Icon, end }) => (
               <NavLink
                 key={to}

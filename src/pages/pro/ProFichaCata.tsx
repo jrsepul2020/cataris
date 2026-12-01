@@ -23,6 +23,7 @@ import { medalTextClass } from '../../components/MedalBadge'
 import { TOTAL_SCORE_COLOR } from '../../data/tones'
 import type { CriterionId, ScoreMap } from '../../types'
 import { isSupabaseConfigured } from '../../lib/supabase'
+import { AmateurFichaCata } from './AmateurFichaCata'
 
 export function ProFichaCata() {
   const { token = '', sampleId = '' } = useParams()
@@ -46,9 +47,18 @@ export function ProFichaCata() {
     setLoading(true)
     try {
       const s = await proApi.openSession(token)
+      if (!s.taster_mode) {
+        navigate(`/cata/${token}`, { replace: true })
+        return
+      }
+      if (s.taster_mode === 'amateur') {
+        setSession(s)
+        setLoading(false)
+        return
+      }
       setSession(s)
       const existing = s.scores.find((x) => x.sample_id === sampleId)
-      const c = existing?.criteria ?? {}
+      const c = (existing?.criteria ?? {}) as ScoreMap
       setCriteria(c)
       setNotes(existing?.notes ?? '')
       if (existing?.completed) {
@@ -60,7 +70,7 @@ export function ProFichaCata() {
     } finally {
       setLoading(false)
     }
-  }, [token, sampleId])
+  }, [token, sampleId, navigate])
 
   useEffect(() => {
     void load()
@@ -120,6 +130,10 @@ export function ProFichaCata() {
         <div className="size-10 rounded-full border-2 border-brand border-t-transparent animate-spin" />
       </div>
     )
+  }
+
+  if (session?.taster_mode === 'amateur') {
+    return <AmateurFichaCata />
   }
 
   if (error || !session || !wine) {

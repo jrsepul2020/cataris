@@ -2,7 +2,8 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, Shield, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
-import { participantLink, proApi } from '../../lib/proTasting'
+import { getOrgPin, setOrgPin } from '../../lib/orgPin'
+import { gestionPath, participantLink, proApi } from '../../lib/proTasting'
 import { wineName } from '../../lib/useSampleRows'
 import { isSupabaseConfigured } from '../../lib/supabase'
 
@@ -13,7 +14,7 @@ export function ProAdminCreate() {
   const { samples } = useApp()
   const navigate = useNavigate()
   const [name, setName] = useState('Concurso Privado CATARIS')
-  const [pin, setPin] = useState('')
+  const [pin, setPin] = useState(() => getOrgPin() ?? '')
   const [selected, setSelected] = useState<string[]>([])
   const [names, setNames] = useState(['Catador 1', 'Catador 2', 'Catador 3'])
   const [error, setError] = useState('')
@@ -59,6 +60,7 @@ export function ProAdminCreate() {
         sampleIds: selected,
         participantNames: names.map((n) => n.trim()),
       })
+      setOrgPin(pin)
       sessionStorage.setItem(
         `pro_admin_${created.tasting_id}`,
         JSON.stringify({
@@ -66,7 +68,7 @@ export function ProAdminCreate() {
           participants: created.participants,
         }),
       )
-      navigate(`/pro/admin/${created.admin_token}`, { replace: true })
+      navigate(gestionPath(created.tasting_id), { replace: true })
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error'
       setError(
@@ -84,9 +86,9 @@ export function ProAdminCreate() {
       <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-14 flex items-start gap-3">
           <Link
-            to="/"
+            to="/pro"
             className="size-10 grid place-items-center rounded-xl hover:bg-white/10"
-            aria-label="Volver"
+            aria-label="Volver al listado"
           >
             <ArrowLeft className="size-5" />
           </Link>

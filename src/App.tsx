@@ -15,6 +15,7 @@ import { ProCataPanel } from './pages/pro/ProCataPanel'
 import { ProFichaCata } from './pages/pro/ProFichaCata'
 import { ProAdminCreate } from './pages/pro/ProAdminCreate'
 import { ProAdminDashboard } from './pages/pro/ProAdminDashboard'
+import { ProTastingList } from './pages/pro/ProTastingList'
 
 /** Zona de organización: PIN + datos. Los enlaces /cata/:token quedan fuera. */
 function OrganizationApp() {
@@ -35,7 +36,9 @@ function OrganizationApp() {
           <Route path="analisis" element={<Analisis />} />
           <Route path="registrar" element={<RegistrarMuestras />} />
           <Route path="configuracion" element={<Configuracion />} />
-          <Route path="pro" element={<ProAdminCreate />} />
+          <Route path="pro" element={<ProTastingList />} />
+          <Route path="pro/nueva" element={<ProAdminCreate />} />
+          <Route path="pro/gestion/:tastingId" element={<ProAdminDashboard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
