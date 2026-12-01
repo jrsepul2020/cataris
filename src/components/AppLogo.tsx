@@ -1,4 +1,4 @@
-import { Wine } from 'lucide-react'
+import { BrandMark } from './BrandMark'
 
 export function AppLogo({ logo, className = 'size-11' }: { logo: string | null; className?: string }) {
   if (logo) {
@@ -10,13 +10,7 @@ export function AppLogo({ logo, className = 'size-11' }: { logo: string | null; 
       />
     )
   }
-  return (
-    <span
-      className={`${className} shrink-0 grid place-items-center rounded-2xl bg-gradient-to-br from-[#8e2440] to-[#5c1528] text-white shadow-md shadow-[#5c1528]/30`}
-    >
-      <Wine className="size-[45%]" />
-    </span>
-  )
+  return <BrandMark className={`${className} shadow-sm ring-1 ring-stone-200/80`} alt="" />
 }
 
 /** Reduce la imagen a un PNG cuadrado (encaja sin recortar) para guardarla en localStorage */

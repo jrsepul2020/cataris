@@ -18,13 +18,20 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: [
+        'favicon-32.png',
+        'favicon-48.png',
+        'apple-touch-icon.png',
+        'brand/cataris-pro-128.png',
+        'brand/cataris-pro-256.png',
+      ],
       manifest: {
-        name: 'CATARIS — Panel de Cata',
+        name: 'CATARIS — Cata Profesional',
         short_name: 'CATARIS',
-        description: 'Aplicación PWA para catar y puntuar muestras de vino',
-        theme_color: '#1a432e',
-        background_color: '#f3f4f2',
+        description:
+          'Aplicación PWA para catar y puntuar vino, aceite y espirituosos',
+        theme_color: '#6b1a2a',
+        background_color: '#f4f3ef',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',

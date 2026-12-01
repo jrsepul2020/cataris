@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Shield } from 'lucide-react'
 import { unlockApp } from '../lib/appUnlock'
+import { BrandMark } from './BrandMark'
 import { proApi } from '../lib/proTasting'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { appVersionLine } from '../lib/version'
@@ -44,9 +44,7 @@ export function AppUnlock({ onUnlocked }: { onUnlocked: () => void }) {
         className="w-full max-w-sm rounded-3xl bg-white border border-stone-200/80 shadow-lg p-8 space-y-5"
       >
         <div className="text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand text-white shadow-md">
-            <Shield className="size-7" />
-          </span>
+          <BrandMark className="mx-auto size-20 shadow-md ring-1 ring-stone-200/80" />
           <p className="mt-4 text-[11px] font-bold tracking-[0.2em] uppercase text-stone-400">
             CATARIS
           </p>

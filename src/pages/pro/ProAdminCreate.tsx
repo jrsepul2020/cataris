@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, Shield, Trash2 } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { BrandMark } from '../../components/BrandMark'
 import { useApp } from '../../context/AppContext'
 import { getOrgPin, setOrgPin } from '../../lib/orgPin'
 import { gestionPath, participantLink, proApi } from '../../lib/proTasting'
@@ -92,6 +93,7 @@ export function ProAdminCreate() {
           >
             <ArrowLeft className="size-5" />
           </Link>
+          <BrandMark className="size-12 shadow-md ring-2 ring-white/20" />
           <div>
             <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
               CATARIS PRO
@@ -110,7 +112,7 @@ export function ProAdminCreate() {
       >
         <section className="rounded-2xl bg-white border border-stone-200/70 p-5 sm:p-6 space-y-4 shadow-sm">
           <div className="flex items-center gap-2 text-brand">
-            <Shield className="size-5" />
+            <BrandMark className="size-7" size="sm" />
             <h2 className="text-sm font-extrabold uppercase tracking-wider">Datos de la cata</h2>
           </div>
           <label className="block space-y-1.5">

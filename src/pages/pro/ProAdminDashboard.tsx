@@ -15,6 +15,7 @@ import {
   tagLabel,
   type AmateurTagId,
 } from '../../data/amateurCriteria'
+import { BrandMark } from '../../components/BrandMark'
 import { getOrgPin } from '../../lib/orgPin'
 import {
   adminLink,
@@ -399,6 +400,7 @@ export function ProAdminDashboard() {
               <Link to="/pro" className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0">
                 <ArrowLeft className="size-5" />
               </Link>
+              <BrandMark className="size-12 shadow-md ring-2 ring-white/20" />
               <div className="min-w-0">
                 <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
                   CATARIS PRO · Administración

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Check, CheckCircle2, CircleDashed, Clock3, Wine } from 'lucide-react'
+import { BrandMark } from '../../components/BrandMark'
 import {
   nextPendingWineId,
   proApi,
@@ -120,10 +121,11 @@ export function ProCataPanel() {
       <div className="min-h-dvh bg-[#f4f3ef]">
         <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
           <div className="max-w-lg mx-auto px-5 pt-12 pb-16 text-center">
-            <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+            <BrandMark className="mx-auto size-24 shadow-xl ring-2 ring-white/30" />
+            <p className="mt-5 text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
               CATARIS
             </p>
-            <h1 className="mt-4 text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+            <h1 className="mt-3 text-3xl sm:text-4xl font-black tracking-tight leading-tight">
               Hola, {session.display_name}
             </h1>
             <p className="mt-3 text-base text-white/90 font-semibold">
@@ -220,27 +222,30 @@ export function ProCataPanel() {
   return (
     <div className="min-h-dvh bg-[#f4f3ef]">
       <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
-        <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-14">
-          <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-            CATARIS {isAmateur ? '· Cata amateur' : 'PRO'}
-          </p>
-          <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">
-            {session.tasting_name}
-          </h1>
-          <p className="mt-2 text-sm text-brand-muted/90">
-            Hola, <span className="font-bold text-white">{session.display_name}</span>
-            <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
-              {isAmateur ? 'Aficionado' : 'Profesional'}
-            </span>
-            {session.status === 'closed' && (
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-14 flex items-start gap-3">
+          <BrandMark className="size-14 shadow-lg ring-2 ring-white/25" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+              CATARIS {isAmateur ? '· Cata amateur' : 'PRO'}
+            </p>
+            <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">
+              {session.tasting_name}
+            </h1>
+            <p className="mt-2 text-sm text-brand-muted/90">
+              Hola, <span className="font-bold text-white">{session.display_name}</span>
               <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
-                Cata cerrada
+                {isAmateur ? 'Aficionado' : 'Profesional'}
               </span>
-            )}
-          </p>
-          <p className="mt-4 text-[15px] font-semibold text-white/90">
-            Hoy cataremos estos vinos.
-          </p>
+              {session.status === 'closed' && (
+                <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
+                  Cata cerrada
+                </span>
+              )}
+            </p>
+            <p className="mt-4 text-[15px] font-semibold text-white/90">
+              Hoy cataremos estos vinos.
+            </p>
+          </div>
         </div>
       </header>
 

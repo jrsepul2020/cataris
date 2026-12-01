@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Lock, Plus, RefreshCw, Shield, Wine } from 'lucide-react'
+import { Lock, Plus, RefreshCw, Wine } from 'lucide-react'
+import { BrandMark } from '../../components/BrandMark'
 import { getOrgPin, setOrgPin } from '../../lib/orgPin'
 import {
   gestionPath,
@@ -60,14 +61,17 @@ export function ProTastingList() {
     return (
       <div className="min-h-full bg-[#f4f3ef]">
         <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-14">
-            <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-              CATARIS PRO
-            </p>
-            <h1 className="mt-2 text-2xl sm:text-3xl font-black">Catas privadas</h1>
-            <p className="mt-2 text-sm text-brand-muted/90">
-              Introduce el PIN de organización para ver y gestionar tus catas.
-            </p>
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-14 flex items-start gap-4">
+            <BrandMark className="size-16 sm:size-20 shadow-lg ring-2 ring-white/25" />
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+                CATARIS PRO
+              </p>
+              <h1 className="mt-2 text-2xl sm:text-3xl font-black">Catas privadas</h1>
+              <p className="mt-2 text-sm text-brand-muted/90">
+                Introduce el PIN de organización para ver y gestionar tus catas.
+              </p>
+            </div>
           </div>
         </header>
 
@@ -113,14 +117,17 @@ export function ProTastingList() {
     <div className="min-h-full bg-[#f4f3ef]">
       <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-14 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-              CATARIS PRO
-            </p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-black">Catas privadas</h1>
-            <p className="mt-1 text-sm text-brand-muted/90">
-              {items.length} {items.length === 1 ? 'cata' : 'catas'} · resultados en vivo
-            </p>
+          <div className="flex items-start gap-3 min-w-0">
+            <BrandMark className="size-14 shadow-lg ring-2 ring-white/25" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+                CATARIS PRO
+              </p>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-black">Catas privadas</h1>
+              <p className="mt-1 text-sm text-brand-muted/90">
+                {items.length} {items.length === 1 ? 'cata' : 'catas'} · resultados en vivo
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -156,7 +163,7 @@ export function ProTastingList() {
           </div>
         ) : items.length === 0 ? (
           <section className="rounded-3xl bg-white border border-stone-200/70 shadow-sm p-8 text-center">
-            <Shield className="mx-auto size-10 text-brand/40" />
+            <BrandMark className="mx-auto size-16 opacity-90" />
             <h2 className="mt-3 text-lg font-black text-stone-900">Aún no hay catas privadas</h2>
             <p className="mt-2 text-sm text-stone-500 max-w-sm mx-auto">
               Crea la primera, envía los enlaces por WhatsApp y vuelve aquí para seguir la
