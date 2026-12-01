@@ -216,7 +216,7 @@ export function Configuracion() {
             <button
               type="button"
               onClick={() => {
-                setTheme('verde')
+                setTheme('vino')
                 setAppName('CATARIS')
                 setAppSubtitle('Cata profesional')
                 setLogo(null)

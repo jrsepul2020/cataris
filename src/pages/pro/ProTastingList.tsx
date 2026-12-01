@@ -203,7 +203,7 @@ export function ProTastingList() {
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
                               t.status === 'open'
-                                ? 'bg-[#e3f5ea] text-[#1f7a4a]'
+                                ? 'bg-brand-soft text-brand'
                                 : 'bg-stone-100 text-stone-500'
                             }`}
                           >

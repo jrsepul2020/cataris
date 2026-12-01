@@ -130,7 +130,7 @@ export function NotesSheet({
                 onSave(value)
                 onClose()
               }}
-              className="flex-1 rounded-xl bg-[#15803d] text-white px-4 py-3 text-sm font-bold"
+              className="flex-1 rounded-xl bg-brand text-white px-4 py-3 text-sm font-bold hover:bg-brand-dark"
             >
               Guardar notas
             </button>

@@ -47,7 +47,7 @@ export function SavedModal({
   return (
     <Modal onClose={onClose}>
       <div className="px-6 pt-7 pb-5 text-center">
-        <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#e3f5ea] text-[#15803d]">
+        <span className="mx-auto grid size-16 place-items-center rounded-full bg-brand-soft text-brand">
           <CheckCircle2 className="size-9" />
         </span>
         <h2 className="mt-4 text-2xl font-black text-stone-900">Puntuación grabada</h2>
@@ -80,7 +80,7 @@ export function SavedModal({
           <button
             type="button"
             onClick={onNext}
-            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#15803d] px-4 py-3.5 text-sm font-extrabold text-white shadow-md shadow-[#15803d]/25 hover:bg-[#166534]"
+            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3.5 text-sm font-extrabold text-white shadow-md shadow-brand/25 hover:bg-brand-dark"
           >
             Siguiente
             <ArrowRight className="size-4" />
@@ -152,7 +152,7 @@ export function NextWineModal({
         <button
           type="button"
           onClick={onStart}
-          className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#15803d] px-4 py-3.5 text-base font-black uppercase tracking-wide text-white shadow-md shadow-[#15803d]/25 hover:bg-[#166534]"
+          className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3.5 text-base font-black uppercase tracking-wide text-white shadow-md shadow-brand/25 hover:bg-brand-dark"
         >
           <Play className="size-5 fill-current" />
           Iniciar cata

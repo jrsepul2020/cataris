@@ -90,7 +90,7 @@ export function Analisis() {
             <p className="text-stone-600">Aún no hay muestras registradas.</p>
             <Link
               to="/registrar"
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#15803d] px-4 py-2.5 text-sm font-bold text-white"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white"
             >
               <PlusCircle className="size-4" /> Registrar vino
             </Link>
@@ -319,7 +319,7 @@ export function Analisis() {
               </div>
               <div className="flex items-center justify-end gap-3">
                 {notesSaved && (
-                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#1f7a4a]">
+                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand">
                     <Check className="size-4" /> Notas guardadas
                   </span>
                 )}
@@ -335,7 +335,7 @@ export function Analisis() {
                   type="button"
                   onClick={() => void saveNotes()}
                   disabled={!notesDirty}
-                  className="rounded-xl bg-[#15803d] px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-[#166534] disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"
+                  className="rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-brand-dark disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"
                 >
                   Guardar notas
                 </button>

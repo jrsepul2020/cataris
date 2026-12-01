@@ -54,7 +54,7 @@ export function AppShell() {
 
   return (
     <div className="h-dvh max-h-dvh overflow-hidden flex flex-col bg-[#f3f4f2] text-stone-900">
-      {/* iOS (status bar translúcida): reserva el notch con el verde de las cabeceras */}
+      {/* iOS (status bar translúcida): reserva el notch con el color de las cabeceras */}
       <div
         className="shrink-0 bg-brand"
         style={{ height: 'env(safe-area-inset-top, 0px)' }}

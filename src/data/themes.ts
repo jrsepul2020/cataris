@@ -1,4 +1,4 @@
-export type ThemeId = 'verde' | 'azul' | 'granate' | 'rojo' | 'grafito'
+export type ThemeId = 'vino' | 'verde' | 'azul' | 'granate' | 'rojo' | 'grafito'
 
 export interface ThemeDef {
   label: string
@@ -18,6 +18,16 @@ export interface ThemeDef {
 }
 
 export const THEMES: Record<ThemeId, ThemeDef> = {
+  vino: {
+    label: 'Rojo vino',
+    brand: '#6b1a2a',
+    light: '#8e2440',
+    dark: '#4a1020',
+    accent: '#f0b3c2',
+    muted: '#f7d8e0',
+    soft: '#fbf0f3',
+    focus: '#b33a2e',
+  },
   verde: {
     label: 'Verde bosque',
     brand: '#1a432e',
@@ -71,7 +81,7 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
 }
 
 export function applyTheme(id: ThemeId) {
-  const t = THEMES[id] ?? THEMES.verde
+  const t = THEMES[id] ?? THEMES.vino
   const root = document.documentElement.style
   root.setProperty('--brand', t.brand)
   root.setProperty('--brand-light', t.light)
@@ -81,4 +91,8 @@ export function applyTheme(id: ThemeId) {
   root.setProperty('--brand-soft', t.soft)
   root.setProperty('--brand-focus', t.focus)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.brand)
+}
+
+export function isThemeId(value: string | null | undefined): value is ThemeId {
+  return !!value && value in THEMES
 }

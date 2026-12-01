@@ -85,7 +85,7 @@ export function Dashboard() {
           <Kpi
             to="/catas?estado=done"
             icon={ListChecks}
-            tint="bg-[#e3f5ea] text-[#1f7a4a]"
+            tint="bg-brand-soft text-brand"
             label="Completadas"
             value={completed.length}
             hint={`${pct}% de la sesión`}
@@ -138,7 +138,7 @@ export function Dashboard() {
               </Link>
             ) : (
               rows.length > 0 && (
-                <div className="rounded-2xl bg-[#e3f5ea] border border-[#bfe5cd] p-5 text-[#1f7a4a] font-bold">
+                <div className="rounded-2xl bg-brand-soft border border-brand-muted p-5 text-brand font-bold">
                   Todas las muestras están puntuadas.
                 </div>
               )
@@ -148,7 +148,7 @@ export function Dashboard() {
             <Card
               title="Últimas catas"
               action={
-                <Link to="/catas" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                <Link to="/catas" className="text-sm font-bold text-brand hover:underline">
                   Ver todas
                 </Link>
               }
@@ -196,17 +196,17 @@ export function Dashboard() {
               title="Estado de la sesión"
               bodyClassName="p-4 sm:p-5"
               action={
-                <Link to="/muestras" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                <Link to="/muestras" className="text-sm font-bold text-brand hover:underline">
                   Ver muestras
                 </Link>
               }
             >
               <div className="flex h-3 rounded-full overflow-hidden bg-stone-100">
-                <Segment n={completed.length} of={rows.length} className="bg-[#2f9e5f]" />
+                <Segment n={completed.length} of={rows.length} className="bg-brand" />
                 <Segment n={inProgress.length} of={rows.length} className="bg-[#f0a43a]" />
               </div>
               <ul className="mt-3 -mx-2 text-sm">
-                <Legend to="/muestras?estado=done" color="bg-[#2f9e5f]" label="Completadas" value={completed.length} />
+                <Legend to="/muestras?estado=done" color="bg-brand" label="Completadas" value={completed.length} />
                 <Legend to="/muestras?estado=progress" color="bg-[#f0a43a]" label="En curso" value={inProgress.length} />
                 <Legend to="/muestras?estado=todo" color="bg-stone-200" label="Sin empezar" value={todo.length} />
               </ul>
@@ -217,7 +217,7 @@ export function Dashboard() {
                 title="Medallas"
                 bodyClassName="p-4 sm:p-5 space-y-3"
                 action={
-                  <Link to="/catas?estado=done" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                  <Link to="/catas?estado=done" className="text-sm font-bold text-brand hover:underline">
                     Ver catas
                   </Link>
                 }
@@ -292,7 +292,7 @@ function Kpi({
       {bar != null ? (
         <div className="mt-2">
           <div className="h-1.5 rounded-full bg-stone-100 overflow-hidden">
-            <div className="h-full rounded-full bg-[#2f9e5f]" style={{ width: `${bar}%` }} />
+            <div className="h-full rounded-full bg-brand" style={{ width: `${bar}%` }} />
           </div>
           <p className="mt-1.5 text-xs text-stone-500">{hint}</p>
         </div>

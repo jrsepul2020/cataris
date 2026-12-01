@@ -8,13 +8,13 @@
 
 /* Color corporativo: lo sobrescribe applyTheme() según Configuración */
 :root {
-  --brand: #1a432e;
-  --brand-light: #1f5038;
-  --brand-dark: #12301f;
-  --brand-accent: #9fd4b4;
-  --brand-muted: #cdebd8;
-  --brand-soft: #f0f7f2;
-  --brand-focus: #2f9e5f;
+  --brand: #6b1a2a;
+  --brand-light: #8e2440;
+  --brand-dark: #4a1020;
+  --brand-accent: #f0b3c2;
+  --brand-muted: #f7d8e0;
+  --brand-soft: #fbf0f3;
+  --brand-focus: #b33a2e;
 }
 
 @theme inline {
@@ -133,16 +133,16 @@ body {
 /* Ficha: formato escritorio solo en horizontal; tablets en vertical usan el de móvil */
 @custom-variant desk (@media (min-width: 768px) and (orientation: landscape));
 
-/* Grabar puntuación listo: latido verde hasta que se pulsa */
+/* Grabar puntuación listo: latido rojo vino hasta que se pulsa */
 @keyframes save-ready-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(21 128 61 / 0.55);
+    box-shadow: 0 0 0 0 rgb(107 26 42 / 0.55);
     filter: brightness(1);
   }
   50% {
-    box-shadow: 0 0 0 7px rgb(21 128 61 / 0);
-    filter: brightness(1.15);
+    box-shadow: 0 0 0 7px rgb(107 26 42 / 0);
+    filter: brightness(1.12);
   }
 }
 

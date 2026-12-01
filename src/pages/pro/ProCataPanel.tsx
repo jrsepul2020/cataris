@@ -29,7 +29,7 @@ const STATUS_UI: Record<
   },
   done: {
     label: 'Completada',
-    className: 'bg-[#e3f5ea] text-[#1f7a4a]',
+    className: 'bg-brand-soft text-brand',
     Icon: CheckCircle2,
   },
 }

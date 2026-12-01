@@ -1,12 +1,13 @@
 import type { Profile, Sample, ScoreRecord, AppSettings } from '../types'
 import { DEFAULT_THRESHOLDS } from '../data/criteria'
-import { THEMES } from '../data/themes'
+import { isThemeId, type ThemeId } from '../data/themes'
 
 const KEYS = {
   profile: 'cataris_v2_profile',
   samples: 'cataris_v2_samples',
   scores: 'cataris_v2_scores',
   settings: 'cataris_v2_settings',
+  themeMigratedVino: 'cataris_theme_migrated_vino',
 } as const
 
 function uid(): string {
@@ -55,11 +56,28 @@ export function defaultSettings(): AppSettings {
     showMedal: true,
     showCode: true,
     medalThresholds: { ...DEFAULT_THRESHOLDS },
-    theme: 'verde',
+    theme: 'vino',
     appName: 'CATARIS',
     appSubtitle: 'Cata profesional',
     logo: null,
   }
+}
+
+function resolveTheme(raw: string | null | undefined): ThemeId {
+  if (!isThemeId(raw)) return 'vino'
+  try {
+    const migrated = localStorage.getItem(KEYS.themeMigratedVino) === '1'
+    // Una sola vez: el default histórico "verde" pasa a rojo vino
+    if (raw === 'verde' && !migrated) {
+      localStorage.setItem(KEYS.themeMigratedVino, '1')
+      const current = read<Partial<AppSettings> | null>(KEYS.settings, null)
+      if (current) write(KEYS.settings, { ...current, theme: 'vino' })
+      return 'vino'
+    }
+  } catch {
+    /* ignore */
+  }
+  return raw
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -120,13 +138,18 @@ export const localStore = {
       medalThresholds: thresholds,
       showMedal: raw.showMedal ?? true,
       showCode: raw.showCode ?? true,
-      theme: raw.theme && raw.theme in THEMES ? raw.theme : 'verde',
+      theme: resolveTheme(raw.theme),
       appName: raw.appName?.trim() || 'CATARIS',
       appSubtitle: raw.appSubtitle ?? 'Cata profesional',
       logo: raw.logo ?? null,
     }
   },
   setSettings(settings: AppSettings) {
+    try {
+      localStorage.setItem(KEYS.themeMigratedVino, '1')
+    } catch {
+      /* ignore */
+    }
     write(KEYS.settings, settings)
   },
 }

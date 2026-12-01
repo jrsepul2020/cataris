@@ -4,7 +4,7 @@ import { TOTAL_CRITERIA, medalLabel } from '../data/criteria'
 import { STATUS_LABEL, type SampleStatus } from '../lib/useSampleRows'
 
 const STATUS_STYLE: Record<SampleStatus, string> = {
-  done: 'bg-[#e3f5ea] text-[#1f7a4a]',
+  done: 'bg-brand-soft text-brand',
   progress: 'bg-[#fff1dc] text-[#b0650d]',
   todo: 'bg-stone-100 text-stone-500',
 }

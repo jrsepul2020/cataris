@@ -265,13 +265,13 @@ export function RegistrarMuestras() {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl bg-[#15803d] text-white px-6 py-3.5 text-sm font-extrabold shadow-md shadow-[#15803d]/25 hover:bg-[#166534] disabled:opacity-60"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white px-6 py-3.5 text-sm font-extrabold shadow-md shadow-brand/25 hover:bg-brand-dark disabled:opacity-60"
               >
                 <Plus className="size-4" />
                 {saving ? 'Guardando…' : 'Añadir vino'}
               </button>
               {added && (
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1f7a4a]">
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
                   <Check className="size-4" /> {added} añadido
                 </span>
               )}
@@ -282,7 +282,7 @@ export function RegistrarMuestras() {
             <Card
               title={`Vinos registrados (${rows.length})`}
               action={
-                <Link to="/muestras" className="text-sm font-bold text-[#1f7a4a] hover:underline">
+                <Link to="/muestras" className="text-sm font-bold text-brand hover:underline">
                   Ver listado
                 </Link>
               }
