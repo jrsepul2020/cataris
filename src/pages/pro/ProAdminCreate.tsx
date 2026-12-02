@@ -144,14 +144,21 @@ export function ProAdminCreate() {
         openJoin,
       })
       setOrgPin(pin)
-      sessionStorage.setItem(
-        `pro_admin_${created.tasting_id}`,
-        JSON.stringify({
-          admin_token: created.admin_token,
-          join_token: created.join_token,
-          participants: created.participants,
-        }),
-      )
+      const session = JSON.stringify({
+        admin_token: created.admin_token,
+        join_token: created.join_token,
+        participants: created.participants,
+      })
+      try {
+        sessionStorage.setItem(`pro_admin_${created.tasting_id}`, session)
+      } catch {
+        /* ignore */
+      }
+      try {
+        localStorage.setItem(`pro_admin_${created.tasting_id}`, session)
+      } catch {
+        /* ignore */
+      }
       navigate(gestionPath(created.tasting_id), { replace: true })
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error'

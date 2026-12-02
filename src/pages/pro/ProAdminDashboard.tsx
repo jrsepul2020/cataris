@@ -127,13 +127,27 @@ function buildMatrix(view: ProAdminView, participants: ProParticipantAdmin[]) {
   })
 }
 
-function isSection(v: string | undefined): v is ProAdminSection {
-  return SECTIONS.some((s) => s.id === v)
+function normalizeSection(v: string | undefined): ProAdminSection | null {
+  if (!v) return null
+  if (v === 'qr') return 'enlace' // alias antiguo
+  return SECTIONS.some((s) => s.id === v) ? (v as ProAdminSection) : null
+}
+
+function readAdminSession(tastingIdKey: string): Record<string, unknown> {
+  for (const store of [sessionStorage, localStorage]) {
+    try {
+      const raw = store.getItem(`pro_admin_${tastingIdKey}`)
+      if (raw) return JSON.parse(raw) as Record<string, unknown>
+    } catch {
+      /* ignore */
+    }
+  }
+  return {}
 }
 
 export function ProAdminDashboard() {
   const { adminToken, tastingId, section: sectionParam } = useParams()
-  const section = isSection(sectionParam) ? sectionParam : null
+  const section = normalizeSection(sectionParam)
   const navigate = useNavigate()
   const [view, setView] = useState<ProAdminView | null>(null)
   const [error, setError] = useState('')
@@ -188,21 +202,18 @@ export function ProAdminDashboard() {
       const data = await proApi.adminOpenWith(auth)
       setView(data)
       try {
-        const raw = sessionStorage.getItem(`pro_admin_${data.tasting_id}`)
-        if (raw) {
-          const parsed = JSON.parse(raw) as {
-            participants?: Array<{ id: string; access_token: string }>
-            admin_token?: string
-            results_token?: string
-            join_token?: string
-          }
-          const map: IssuedLinks = {}
-          for (const p of parsed.participants ?? []) map[p.id] = p.access_token
-          setLinks((prev) => ({ ...map, ...prev }))
-          if (parsed.admin_token) setShareAdminUrl(adminLink(parsed.admin_token))
-          if (parsed.results_token) setResultsUrl(resultsLink(parsed.results_token))
-          if (parsed.join_token) setJoinUrl(joinLink(parsed.join_token))
+        const parsed = readAdminSession(data.tasting_id) as {
+          participants?: Array<{ id: string; access_token: string }>
+          admin_token?: string
+          results_token?: string
+          join_token?: string
         }
+        const map: IssuedLinks = {}
+        for (const p of parsed.participants ?? []) map[p.id] = p.access_token
+        setLinks((prev) => ({ ...map, ...prev }))
+        if (parsed.admin_token) setShareAdminUrl(adminLink(parsed.admin_token))
+        if (parsed.results_token) setResultsUrl(resultsLink(parsed.results_token))
+        if (parsed.join_token) setJoinUrl(joinLink(parsed.join_token))
       } catch {
         /* ignore */
       }
@@ -293,12 +304,18 @@ export function ProAdminDashboard() {
     tastingIdKey: string,
     patch: Record<string, unknown>,
   ) {
-    const raw = sessionStorage.getItem(`pro_admin_${tastingIdKey}`)
-    const parsed = raw ? JSON.parse(raw) : {}
-    sessionStorage.setItem(
-      `pro_admin_${tastingIdKey}`,
-      JSON.stringify({ ...parsed, ...patch }),
-    )
+    const parsed = { ...readAdminSession(tastingIdKey), ...patch }
+    const json = JSON.stringify(parsed)
+    try {
+      sessionStorage.setItem(`pro_admin_${tastingIdKey}`, json)
+    } catch {
+      /* ignore */
+    }
+    try {
+      localStorage.setItem(`pro_admin_${tastingIdKey}`, json)
+    } catch {
+      /* ignore */
+    }
   }
 
   async function issue(participantId: string) {
@@ -307,8 +324,7 @@ export function ProAdminDashboard() {
     try {
       const res = await proApi.issueLink(auth, participantId)
       setLinks((prev) => ({ ...prev, [participantId]: res.access_token }))
-      const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
-      const parsed = raw ? JSON.parse(raw) : { participants: [] }
+      const parsed = readAdminSession(view.tasting_id)
       const parts = Array.isArray(parsed.participants) ? parsed.participants : []
       persistSession(view.tasting_id, {
         admin_token:
@@ -361,8 +377,7 @@ export function ProAdminDashboard() {
     try {
       const res = await proApi.addParticipant(auth, name)
       setLinks((prev) => ({ ...prev, [res.participant_id]: res.access_token }))
-      const raw = sessionStorage.getItem(`pro_admin_${view.tasting_id}`)
-      const parsed = raw ? JSON.parse(raw) : { participants: [] }
+      const parsed = readAdminSession(view.tasting_id)
       const parts = Array.isArray(parsed.participants) ? parsed.participants : []
       persistSession(view.tasting_id, {
         participants: [
@@ -1095,7 +1110,7 @@ export function ProAdminDashboard() {
         )}
 
         {section === 'enlace' && (
-          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-8 space-y-8">
+          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
@@ -1116,46 +1131,62 @@ export function ProAdminDashboard() {
               </button>
             </div>
 
-            <div className="space-y-6">
-              {joinUrl ? (
-                <BigLinkCard
-                  title="Unirse a la cata"
-                  url={joinUrl}
-                  copied={copied === 'join'}
-                  onCopy={() => void copy(joinUrl, 'join')}
-                />
-              ) : view.has_join_link ? (
-                <p className="text-center text-sm text-stone-500 max-w-lg mx-auto">
-                  El enlace de grupo existe en otro dispositivo. Ábrelo desde el móvil donde lo
-                  creaste (no se regenera para no romper invitaciones).
+            {joinUrl ? (
+              <BigLinkCard
+                title="Unirse a la cata"
+                url={joinUrl}
+                copied={copied === 'join'}
+                onCopy={() => void copy(joinUrl, 'join')}
+              />
+            ) : view.has_join_link ? (
+              <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-8 text-center space-y-3">
+                <p className="text-lg font-black text-stone-900">
+                  El enlace está en otro dispositivo
                 </p>
-              ) : (
-                <p className="text-center text-sm text-stone-500">
-                  Crea primero el enlace de grupo en el panel principal.
+                <p className="text-sm text-stone-600 max-w-md mx-auto">
+                  Se creó en otro móvil/ordenador. Ábrelo allí y pulsa «Copiar enlace», o vuelve al
+                  panel y usa el enlace que guardaste en WhatsApp.
                 </p>
-              )}
+                <Link
+                  to={basePath}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+                >
+                  Volver al panel
+                </Link>
+              </div>
+            ) : (
+              <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-5 py-8 text-center space-y-3">
+                <p className="text-lg font-black text-stone-900">Aún no hay enlace de grupo</p>
+                <p className="text-sm text-stone-600">Créalo en el panel principal (una sola vez).</p>
+                <Link
+                  to={basePath}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+                >
+                  Ir al panel
+                </Link>
+              </div>
+            )}
 
-              {resultsUrl ? (
-                <BigLinkCard
-                  title="Ver resultados"
-                  url={resultsUrl}
-                  copied={copied === 'results'}
-                  onCopy={() => void copy(resultsUrl, 'results')}
-                />
-              ) : (
-                <div className="text-center space-y-2">
-                  <p className="text-sm text-stone-500">
-                    Aún no hay enlace de resultados. Créalo en «Puntuaciones y notas».
-                  </p>
-                  <Link
-                    to={sectionPath('notas')}
-                    className="inline-flex text-sm font-bold text-brand hover:underline"
-                  >
-                    Ir a notas / resultados
-                  </Link>
-                </div>
-              )}
-            </div>
+            {resultsUrl ? (
+              <BigLinkCard
+                title="Ver resultados"
+                url={resultsUrl}
+                copied={copied === 'results'}
+                onCopy={() => void copy(resultsUrl, 'results')}
+              />
+            ) : (
+              <div className="text-center space-y-2 pt-2">
+                <p className="text-sm text-stone-500">
+                  Aún no hay enlace de resultados. Créalo en «Puntuaciones y notas».
+                </p>
+                <Link
+                  to={sectionPath('notas')}
+                  className="inline-flex text-sm font-bold text-brand hover:underline"
+                >
+                  Ir a notas / resultados
+                </Link>
+              </div>
+            )}
           </section>
         )}
 

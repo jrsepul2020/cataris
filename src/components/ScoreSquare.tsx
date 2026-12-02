@@ -4,7 +4,7 @@ import { TONE_ACTIVE, TONE_IDLE } from '../data/tones'
 /**
  * Celda de puntuación.
  * Normal (móvil): casi cuadrado.
- * `wide` (escritorio): botones grandes que llenan la fila.
+ * `wide` (escritorio): botones grandes con tamaño mínimo garantizado.
  */
 export function ScoreSquare({
   value,
@@ -21,7 +21,7 @@ export function ScoreSquare({
 }) {
   return (
     <div
-      className="min-w-0 min-h-0 flex items-center justify-center"
+      className={`min-w-0 flex items-center justify-center ${wide ? 'min-h-12' : 'min-h-0'}`}
       style={{ containerType: 'size' }}
     >
       {value != null && (
@@ -36,9 +36,9 @@ export function ScoreSquare({
           style={
             wide
               ? {
-                  width: 'min(100cqw, 220cqh)',
-                  height: 'min(92cqh, 4.75rem)',
-                  fontSize: 'clamp(1rem, 38cqh, 1.85rem)',
+                  width: 'min(100%, 5.5rem)',
+                  height: '3.5rem',
+                  fontSize: '1.35rem',
                 }
               : {
                   width: 'min(100cqw, 130cqh)',
