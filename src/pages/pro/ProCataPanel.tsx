@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Check, CheckCircle2, CircleDashed, Clock3, Download, MessageSquareHeart, Radar, Wine } from 'lucide-react'
 import { BrandMark } from '../../components/BrandMark'
+import { DataRetentionNotice } from '../../components/DataRetentionNotice'
 import {
   nextPendingWineId,
   proApi,
@@ -285,6 +286,11 @@ export function ProCataPanel() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-4">
+        <DataRetentionNotice
+          variant="taster"
+          downloadHref={`/cata/${token}/informe`}
+        />
+
         {allDone && (
           <section className="rounded-3xl bg-gradient-to-br from-[#8e2440] to-[#5c1528] text-white p-6 sm:p-8 shadow-lg space-y-4">
             <div>

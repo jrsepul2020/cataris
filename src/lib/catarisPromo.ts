@@ -8,14 +8,13 @@ export const CATARIS_PROMO = {
     { id: 'pro', title: 'Profesional', desc: 'Ficha OIV · escala 100' },
     { id: 'party', title: 'Party', desc: 'Cata guiada 1–5 · escala 35' },
   ],
-  contactLabel: 'Contacto',
-  contactValue: 'jrsepul2020 · GitHub / web de la app',
-  webLabel: 'Web',
-  /** Se completa en runtime con location.origin si no hay dominio fijo. */
-  defaultWebHint: 'Abre la misma URL donde instalaste CATARIS',
+  web: 'https://cataris.pro',
+  email: 'info@cataris.pro',
+  phone: '+34644964257',
+  phoneDisplay: '+34 644 964 257',
+  whatsapp: 'https://wa.me/34644964257',
 } as const
 
 export function catarisWebUrl(): string {
-  if (typeof window === 'undefined') return ''
-  return window.location.origin
+  return CATARIS_PROMO.web
 }

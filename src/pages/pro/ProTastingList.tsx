@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Lock, Plus, RefreshCw, Trash2, Wine } from 'lucide-react'
+import { Lock, Plus, RefreshCw, Wine } from 'lucide-react'
 import { BrandMark } from '../../components/BrandMark'
+import { DataRetentionNotice } from '../../components/DataRetentionNotice'
 import { getOrgPin, setOrgPin } from '../../lib/orgPin'
 import {
   gestionPath,
@@ -16,8 +17,6 @@ export function ProTastingList() {
   const [items, setItems] = useState<ProTastingListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [busyId, setBusyId] = useState('')
-
   const load = useCallback(async (orgPin: string) => {
     if (!isSupabaseConfigured) {
       setError('Supabase no está configurado.')
@@ -56,40 +55,6 @@ export function ProTastingList() {
       return
     }
     await load(pin)
-  }
-
-  async function deleteTasting(t: ProTastingListItem) {
-    const orgPin = getOrgPin() ?? pin
-    if (!orgPin) return
-    if (
-      !window.confirm(
-        `¿Eliminar «${t.name}» y TODOS sus datos?\n\nSe borrarán catadores, puntuaciones, notas, feedback y enlaces. No se puede deshacer.`,
-      )
-    )
-      return
-    const typed = window.prompt(
-      `Para confirmar, escribe el nombre exacto de la cata:\n\n${t.name}`,
-    )
-    if (typed == null) return
-    if (typed.trim() !== t.name) {
-      window.alert('El nombre no coincide. No se ha eliminado nada.')
-      return
-    }
-    setBusyId(t.tasting_id)
-    setError('')
-    try {
-      await proApi.deleteTasting({
-        kind: 'pin',
-        pin: orgPin,
-        tastingId: t.tasting_id,
-      })
-      sessionStorage.removeItem(`pro_admin_${t.tasting_id}`)
-      setItems((prev) => prev.filter((x) => x.tasting_id !== t.tasting_id))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error al eliminar')
-    } finally {
-      setBusyId('')
-    }
   }
 
   if (!unlocked) {
@@ -186,6 +151,8 @@ export function ProTastingList() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-4">
+        <DataRetentionNotice variant="admin" />
+
         {error && (
           <p className="rounded-2xl bg-rose-50 border border-rose-100 px-4 py-3 text-sm font-semibold text-rose-800">
             {error}
@@ -221,15 +188,12 @@ export function ProTastingList() {
                   ? Math.round((t.completed_scores / maxScores) * 100)
                   : 0
               return (
-                <li
-                  key={t.tasting_id}
-                  className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm"
-                >
-                  <div className="flex items-start gap-3">
-                    <Link
-                      to={gestionPath(t.tasting_id)}
-                      className="flex min-w-0 flex-1 items-start gap-3 hover:opacity-90 transition"
-                    >
+                <li key={t.tasting_id}>
+                  <Link
+                    to={gestionPath(t.tasting_id)}
+                    className="block rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm hover:border-stone-300 transition"
+                  >
+                    <div className="flex items-start gap-3">
                       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#fbe7ec] text-[#8e2440]">
                         <Wine className="size-5" />
                       </span>
@@ -266,17 +230,8 @@ export function ProTastingList() {
                           )}
                         </div>
                       </div>
-                    </Link>
-                    <button
-                      type="button"
-                      title="Eliminar cata"
-                      disabled={busyId === t.tasting_id}
-                      onClick={() => void deleteTasting(t)}
-                      className="shrink-0 grid size-10 place-items-center rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-40"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
+                    </div>
+                  </Link>
                 </li>
               )
             })}

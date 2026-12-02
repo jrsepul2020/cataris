@@ -17,7 +17,6 @@ import {
   Maximize2,
   QrCode as QrCodeIcon,
   Tags,
-  Trash2,
   Trophy,
   Users,
   ChartColumn,
@@ -29,6 +28,7 @@ import {
   type AmateurTagId,
 } from '../../data/amateurCriteria'
 import { BrandMark } from '../../components/BrandMark'
+import { DataRetentionNotice } from '../../components/DataRetentionNotice'
 import { QrCode } from '../../components/QrCode'
 import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection } from '../../lib/printReport'
@@ -423,34 +423,6 @@ export function ProAdminDashboard() {
     }
   }
 
-  async function deleteTasting() {
-    if (!auth || !view) return
-    const name = view.name
-    if (
-      !window.confirm(
-        `¿Eliminar «${name}» y TODOS sus datos?\n\nSe borrarán catadores, puntuaciones, notas, feedback y enlaces. Esta acción no se puede deshacer.`,
-      )
-    )
-      return
-    const typed = window.prompt(
-      `Para confirmar, escribe el nombre exacto de la cata:\n\n${name}`,
-    )
-    if (typed == null) return
-    if (typed.trim() !== name) {
-      window.alert('El nombre no coincide. No se ha eliminado nada.')
-      return
-    }
-    setBusy('delete')
-    try {
-      await proApi.deleteTasting(auth)
-      sessionStorage.removeItem(`pro_admin_${view.tasting_id}`)
-      navigate('/pro', { replace: true })
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : 'Error')
-      setBusy('')
-    }
-  }
-
   async function regenerateAdminLink() {
     const pin = getOrgPin()
     const id = view?.tasting_id ?? tastingId
@@ -490,15 +462,9 @@ export function ProAdminDashboard() {
     }
   }
 
-  async function issueJoin() {
+  async function createJoinOnce() {
     if (!auth || !view) return
-    if (
-      joinUrl &&
-      !window.confirm(
-        '¿Regenerar el enlace de grupo? El enlace anterior dejará de funcionar.',
-      )
-    )
-      return
+    if (joinUrl || view.has_join_link) return
     setBusy('join')
     try {
       const res = await proApi.issueJoinLink(auth)
@@ -512,6 +478,14 @@ export function ProAdminDashboard() {
       setBusy('')
     }
   }
+
+  const informeHref = auth
+    ? adminInformePath(
+        auth.kind === 'token'
+          ? { kind: 'token', adminToken: auth.adminToken }
+          : { kind: 'pin', tastingId: auth.tastingId },
+      )
+    : null
 
   function summaryText() {
     if (!view) return ''
@@ -609,6 +583,15 @@ export function ProAdminDashboard() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              {informeHref && (
+                <Link
+                  to={informeHref}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-brand hover:bg-white/90"
+                >
+                  <Download className="size-3.5" />
+                  Descargar informe de cata
+                </Link>
+              )}
               {adminShare ? (
                 <button
                   type="button"
@@ -633,11 +616,11 @@ export function ProAdminDashboard() {
                 <button
                   type="button"
                   onClick={() => void closeTasting()}
-                  disabled={busy === 'close' || busy === 'delete'}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3 py-2 text-xs font-extrabold hover:brightness-110"
+                  disabled={busy === 'close'}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110"
                 >
-                  <Lock className="size-3.5" />
-                  Cerrar cata
+                  <Lock className="size-4" />
+                  Terminar / cerrar cata
                 </button>
               )}
             </div>
@@ -646,6 +629,8 @@ export function ProAdminDashboard() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5">
+        <DataRetentionNotice variant="admin" downloadHref={informeHref} />
+
         {!section && (
           <>
             <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-3">
@@ -693,30 +678,33 @@ export function ProAdminDashboard() {
                     <span className="text-stone-400"> · envíalo tú por WhatsApp</span>
                   </span>
                 </li>
-                <CheckItem
-                  done={false}
-                  label="Eliminar cata cuando ya no la necesites (zona peligrosa abajo)"
-                />
               </ul>
               <div className="flex flex-wrap gap-2 pt-1">
-                {auth && (
+                {informeHref && (
                   <Link
-                    to={adminInformePath(
-                      auth.kind === 'token'
-                        ? { kind: 'token', adminToken: auth.adminToken }
-                        : { kind: 'pin', tastingId: auth.tastingId },
-                    )}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white"
+                    to={informeHref}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
                   >
-                    <Download className="size-3.5" />
-                    Informe de la cata
+                    <Download className="size-4" />
+                    Descargar informe de cata
                   </Link>
+                )}
+                {view.status === 'open' && (
+                  <button
+                    type="button"
+                    onClick={() => void closeTasting()}
+                    disabled={busy === 'close'}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
+                  >
+                    <Lock className="size-4" />
+                    Terminar / cerrar cata
+                  </button>
                 )}
                 <Link
                   to={sectionPath('qr')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2 text-xs font-bold text-stone-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-bold text-stone-700"
                 >
-                  <QrCodeIcon className="size-3.5" />
+                  <QrCodeIcon className="size-4" />
                   QR grande
                 </Link>
               </div>
@@ -729,18 +717,20 @@ export function ProAdminDashboard() {
                     Enlace de grupo
                   </h2>
                   <p className="mt-1 text-xs text-stone-500">
-                    Un solo link: cada móvil escribe su nombre al entrar.
+                    Un solo link estable: no se regenera para no romper WhatsApp ni el QR.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={busy === 'join'}
-                  onClick={() => void issueJoin()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
-                >
-                  <Link2 className="size-3.5" />
-                  {joinUrl ? 'Regenerar enlace grupo' : 'Crear / mostrar enlace grupo'}
-                </button>
+                {!joinUrl && !view.has_join_link && (
+                  <button
+                    type="button"
+                    disabled={busy === 'join'}
+                    onClick={() => void createJoinOnce()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                  >
+                    <Link2 className="size-3.5" />
+                    Crear enlace de grupo
+                  </button>
+                )}
               </div>
               {joinUrl ? (
                 <div className="flex gap-2 items-center">
@@ -759,8 +749,8 @@ export function ProAdminDashboard() {
               ) : (
                 <p className="text-xs text-stone-400">
                   {view.has_join_link
-                    ? 'Hay un enlace de grupo activo, pero no está en este dispositivo. Regenera para obtenerlo.'
-                    : 'Aún no hay enlace de grupo. Créalo para invitar a muchos catadores de una vez.'}
+                    ? 'El enlace de grupo ya existe (creado en otro dispositivo). Cópialo desde ese móvil o usa el QR si lo guardaste. No lo regeneramos para no invalidar invitaciones.'
+                    : 'Aún no hay enlace de grupo. Créalo una sola vez y compártelo.'}
                 </p>
               )}
             </section>
@@ -802,27 +792,6 @@ export function ProAdminDashboard() {
                   <p className="mt-1 text-sm text-stone-500">{desc}</p>
                 </Link>
               ))}
-            </section>
-
-            <section className="rounded-2xl border border-rose-200/80 bg-rose-50/60 p-5 space-y-3">
-              <div>
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-rose-800">
-                  Zona peligrosa
-                </h2>
-                <p className="mt-1 text-xs text-rose-700/80">
-                  Elimina la cata, catadores, puntuaciones, notas, feedback y todos los
-                  enlaces. Los vinos del catálogo se conservan.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={busy === 'delete'}
-                onClick={() => void deleteTasting()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-800 disabled:opacity-40"
-              >
-                <Trash2 className="size-3.5" />
-                {busy === 'delete' ? 'Eliminando…' : 'Eliminar cata y todos sus datos'}
-              </button>
             </section>
           </>
         )}
@@ -1096,7 +1065,14 @@ export function ProAdminDashboard() {
 
         {section === 'ruleta' && (
           <div className="space-y-3">
-            <div className="flex justify-end print:hidden">
+            <div className="flex flex-wrap justify-between gap-2 print:hidden">
+              <Link
+                to={basePath}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+              >
+                <ArrowLeft className="size-4" />
+                Salir al panel principal
+              </Link>
               <button
                 type="button"
                 onClick={() => enterProjection()}
@@ -1136,11 +1112,11 @@ export function ProAdminDashboard() {
               {joinUrl || view.has_join_link ? (
                 <div className="text-center space-y-3">
                   {joinUrl ? (
-                    <QrCode data={joinUrl} size={280} label="Unirse a la cata" />
+                    <QrCode data={joinUrl} size={280} label="Unirse a la cata · toca para abrir" />
                   ) : (
                     <p className="text-sm text-stone-500 max-w-xs">
-                      Hay enlace de grupo, pero no está en este dispositivo. Regenera el enlace
-                      de grupo en el dashboard para mostrar el QR.
+                      El enlace de grupo existe en otro dispositivo. Ábrelo desde el móvil donde
+                      lo creaste para ver el QR (no se regenera para no romper invitaciones).
                     </p>
                   )}
                   {joinUrl && (

@@ -8,14 +8,18 @@ import {
 } from '../../lib/proTasting'
 
 const SEGMENT_COLORS = [
-  '#6b1a2a',
-  '#8e2440',
-  '#a8324a',
-  '#b33a2e',
-  '#7a2840',
-  '#9c3050',
-  '#5c1524',
-  '#c44a5c',
+  '#e11d48', // rosa vivo
+  '#f59e0b', // ámbar
+  '#10b981', // verde
+  '#3b82f6', // azul
+  '#a855f7', // violeta
+  '#ef4444', // rojo
+  '#14b8a6', // turquesa
+  '#f97316', // naranja
+  '#ec4899', // magenta
+  '#22c55e', // lima
+  '#6366f1', // índigo
+  '#eab308', // amarillo
 ]
 
 const SPIN_MS = 4800

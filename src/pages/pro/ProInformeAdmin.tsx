@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Download, Maximize2 } from 'lucide-react'
+import { AmateurRadar } from '../../components/AmateurRadar'
 import { BrandMark } from '../../components/BrandMark'
 import { CatarisPromoBlock } from '../../components/CatarisPromoBlock'
+import { DataRetentionNotice } from '../../components/DataRetentionNotice'
+import { SensoryRadar } from '../../components/SensoryRadar'
+import {
+  type AmateurScoreMap,
+} from '../../data/amateurCriteria'
 import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection, printReport } from '../../lib/printReport'
 import {
@@ -14,8 +20,10 @@ import {
   type ProAdminAuth,
   type ProAdminView,
   type ProParticipantAdmin,
+  type TastingKind,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
+import type { ScoreMap } from '../../types'
 
 function buildRanking(view: ProAdminView, participants: ProParticipantAdmin[]) {
   return view.wines
@@ -35,6 +43,54 @@ function buildRanking(view: ProAdminView, participants: ProParticipantAdmin[]) {
     })
     .filter((r) => r.avg != null)
     .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0))
+}
+
+function wineAvg(
+  view: ProAdminView,
+  sampleId: string,
+  participants: ProParticipantAdmin[],
+): number | null {
+  const ids = new Set(participants.map((p) => p.id))
+  const nums = view.scores
+    .filter((s) => s.sample_id === sampleId && s.completed && ids.has(s.participant_id))
+    .map((s) => s.total)
+  if (nums.length === 0) return null
+  return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10
+}
+
+function avgCriteriaMap(
+  view: ProAdminView,
+  sampleId: string,
+  participants: ProParticipantAdmin[],
+): Record<string, number> | null {
+  const ids = new Set(participants.map((p) => p.id))
+  const rows = view.scores.filter(
+    (s) => s.sample_id === sampleId && s.completed && ids.has(s.participant_id),
+  )
+  if (rows.length === 0) return null
+  const sums: Record<string, number> = {}
+  const counts: Record<string, number> = {}
+  for (const row of rows) {
+    const crit = row.criteria ?? {}
+    for (const [k, v] of Object.entries(crit)) {
+      if (typeof v !== 'number' || Number.isNaN(v)) continue
+      sums[k] = (sums[k] ?? 0) + v
+      counts[k] = (counts[k] ?? 0) + 1
+    }
+  }
+  const out: Record<string, number> = {}
+  for (const k of Object.keys(sums)) {
+    out[k] = Math.round((sums[k] / counts[k]) * 10) / 10
+  }
+  return Object.keys(out).length > 0 ? out : null
+}
+
+function kindFlags(kind: TastingKind | null | undefined) {
+  const k = kind ?? 'mixed'
+  return {
+    showPro: k === 'mixed' || k === 'pro',
+    showAmateur: k === 'mixed' || k === 'party',
+  }
 }
 
 export function ProInformeAdmin() {
@@ -127,6 +183,7 @@ export function ProInformeAdmin() {
   }
 
   const active = view.participants.filter((p) => !p.revoked)
+  const { showPro, showAmateur } = kindFlags(view.tasting_kind)
 
   return (
     <div className="min-h-dvh bg-white text-stone-900">
@@ -159,6 +216,9 @@ export function ProInformeAdmin() {
       </div>
 
       <article className="max-w-3xl mx-auto px-5 py-10 space-y-8 print:max-w-none print:px-0 print:py-4">
+        <div className="print:hidden">
+          <DataRetentionNotice variant="admin" />
+        </div>
         <header className="text-center space-y-3">
           <BrandMark className="mx-auto size-16" />
           <p className="text-[11px] font-extrabold tracking-[0.25em] uppercase text-brand">
@@ -175,33 +235,123 @@ export function ProInformeAdmin() {
           </p>
         </header>
 
+        <CatarisPromoBlock />
+
         <section>
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-400 mb-3">
             Vinos catados
           </h2>
-          <ol className="space-y-2">
-            {view.wines.map((w, i) => (
-              <li
-                key={w.sample_id}
-                className="flex gap-3 rounded-xl border border-stone-100 px-4 py-3"
-              >
-                <span className="text-stone-300 font-black tabular-nums w-6">{i + 1}.</span>
-                <div>
-                  <p className="font-black text-lg">{wineLabel(w)}</p>
-                  <p className="text-sm text-stone-500">
-                    {[w.winery, w.variety, w.vintage, w.code ? `#${w.code}` : null]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
-                  </p>
-                </div>
-              </li>
-            ))}
+          <ol className="space-y-3">
+            {view.wines.map((w, i) => {
+              const avgPro = showPro ? wineAvg(view, w.sample_id, proParts) : null
+              const avgAm = showAmateur ? wineAvg(view, w.sample_id, amateurParts) : null
+              return (
+                <li
+                  key={w.sample_id}
+                  className="rounded-xl border border-stone-100 px-4 py-3"
+                >
+                  <div className="flex gap-3 items-start justify-between">
+                    <div className="flex gap-3 min-w-0">
+                      <span className="text-stone-300 font-black tabular-nums w-6">
+                        {i + 1}.
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-black text-lg">{wineLabel(w)}</p>
+                        <p className="text-sm text-stone-500">
+                          {[w.winery, w.variety, w.vintage, w.code ? `#${w.code}` : null]
+                            .filter(Boolean)
+                            .join(' · ') || '—'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 space-y-0.5">
+                      {showPro && (
+                        <p className="text-sm">
+                          <span className="text-[10px] font-extrabold uppercase text-stone-400">
+                            Media pro
+                          </span>
+                          <span className="ml-2 text-xl font-black tabular-nums text-[#b33a2e]">
+                            {avgPro == null ? '—' : avgPro.toLocaleString('es-ES')}
+                          </span>
+                          <span className="text-xs text-stone-400">/100</span>
+                        </p>
+                      )}
+                      {showAmateur && (
+                        <p className="text-sm">
+                          <span className="text-[10px] font-extrabold uppercase text-stone-400">
+                            Media party
+                          </span>
+                          <span className="ml-2 text-xl font-black tabular-nums text-[#b33a2e]">
+                            {avgAm == null ? '—' : avgAm.toLocaleString('es-ES')}
+                          </span>
+                          <span className="text-xs text-stone-400">/35</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
           </ol>
         </section>
 
-        <section className="grid gap-6 sm:grid-cols-2">
-          <RankBlock title="Clasificación profesionales" max={100} rows={proRank} />
-          <RankBlock title="Clasificación aficionados" max={35} rows={amateurRank} />
+        {(showPro || showAmateur) && (
+          <section className={`grid gap-6 ${showPro && showAmateur ? 'sm:grid-cols-2' : ''}`}>
+            {showPro && (
+              <RankBlock title="Clasificación profesionales" max={100} rows={proRank} />
+            )}
+            {showAmateur && (
+              <RankBlock title="Clasificación aficionados" max={35} rows={amateurRank} />
+            )}
+          </section>
+        )}
+
+        <section className="space-y-5">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-400">
+            Estudio organoléptico (medias)
+          </h2>
+          {view.wines.map((w) => {
+            const proAvg = showPro ? avgCriteriaMap(view, w.sample_id, proParts) : null
+            const amAvg = showAmateur
+              ? avgCriteriaMap(view, w.sample_id, amateurParts)
+              : null
+            if (!proAvg && !amAvg) {
+              return (
+                <div key={w.sample_id} className="rounded-xl border border-stone-100 p-4">
+                  <p className="font-black">{wineLabel(w)}</p>
+                  <p className="mt-1 text-sm text-stone-400">Sin fichas completadas aún.</p>
+                </div>
+              )
+            }
+            return (
+              <div
+                key={w.sample_id}
+                className="rounded-xl border border-stone-100 p-4 space-y-4 break-inside-avoid"
+              >
+                <p className="font-black text-lg">{wineLabel(w)}</p>
+                <div
+                  className={`grid gap-6 ${proAvg && amAvg ? 'sm:grid-cols-2' : ''}`}
+                >
+                  {proAvg && (
+                    <div>
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 mb-2">
+                        Perfil profesional (media)
+                      </p>
+                      <SensoryRadar scores={proAvg as ScoreMap} />
+                    </div>
+                  )}
+                  {amAvg && (
+                    <div>
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 mb-2">
+                        Perfil aficionado (media)
+                      </p>
+                      <AmateurRadar scores={amAvg as AmateurScoreMap} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
         </section>
 
         <section>

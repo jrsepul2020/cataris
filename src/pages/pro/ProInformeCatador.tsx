@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Download } from 'lucide-react'
 import { BrandMark } from '../../components/BrandMark'
 import { CatarisPromoBlock } from '../../components/CatarisPromoBlock'
+import { DataRetentionNotice } from '../../components/DataRetentionNotice'
 import { AMATEUR_TAGS, type AmateurTagId } from '../../data/amateurCriteria'
 import { printReport } from '../../lib/printReport'
 import { proApi, wineLabel, type ProSession } from '../../lib/proTasting'
@@ -82,6 +83,9 @@ export function ProInformeCatador() {
       </div>
 
       <article className="max-w-2xl mx-auto px-5 py-10 space-y-8 print:py-4">
+        <div className="print:hidden">
+          <DataRetentionNotice variant="taster" />
+        </div>
         <header className="text-center space-y-3">
           <BrandMark className="mx-auto size-16" />
           <p className="text-[11px] font-extrabold tracking-[0.25em] uppercase text-brand">
