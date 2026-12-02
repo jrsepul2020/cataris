@@ -327,10 +327,39 @@ export function ProAdminDashboard() {
         .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0)),
     [amateurMatrix],
   )
-  async function copy(text: string, key: string) {
-    await navigator.clipboard.writeText(text)
-    setCopied(key)
-    setTimeout(() => setCopied(''), 1800)
+  async function copy(text: string, key: string): Promise<boolean> {
+    // Tras un window.confirm el documento puede no tener foco y clipboard falla.
+    try {
+      window.focus()
+    } catch {
+      /* ignore */
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(key)
+      setTimeout(() => setCopied(''), 1800)
+      return true
+    } catch {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.left = '-9999px'
+        document.body.appendChild(ta)
+        ta.select()
+        const ok = document.execCommand('copy')
+        document.body.removeChild(ta)
+        if (ok) {
+          setCopied(key)
+          setTimeout(() => setCopied(''), 1800)
+          return true
+        }
+      } catch {
+        /* ignore */
+      }
+      return false
+    }
   }
 
   function persistSession(
@@ -480,7 +509,11 @@ export function ProAdminDashboard() {
       const url = adminLink(res.admin_token)
       setShareAdminUrl(url)
       persistSession(id, { admin_token: res.admin_token })
-      await copy(url, 'admin')
+      await new Promise((r) => setTimeout(r, 50))
+      const copiedOk = await copy(url, 'admin')
+      if (!copiedOk) {
+        window.alert('Enlace admin generado. Cópialo con el botón «Copiar enlace admin».')
+      }
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
     } finally {
@@ -496,7 +529,11 @@ export function ProAdminDashboard() {
       const url = resultsLink(res.results_token)
       setResultsUrl(url)
       persistSession(view.tasting_id, { results_token: res.results_token })
-      await copy(url, 'results')
+      await new Promise((r) => setTimeout(r, 50))
+      const copiedOk = await copy(url, 'results')
+      if (!copiedOk) {
+        window.alert('Enlace de resultados generado. Cópialo con el botón «Copiar».')
+      }
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
     } finally {
@@ -521,8 +558,13 @@ export function ProAdminDashboard() {
       const url = joinLink(res.join_token)
       setJoinUrl(url)
       persistSession(view.tasting_id, { join_token: res.join_token })
-      await copy(url, 'join')
+      // Esperar a recuperar el foco tras el confirm
+      await new Promise((r) => setTimeout(r, 50))
+      const copiedOk = await copy(url, 'join')
       await load()
+      if (!copiedOk) {
+        window.alert('Enlace generado. Cópialo con el botón «Copiar enlace».')
+      }
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
     } finally {
