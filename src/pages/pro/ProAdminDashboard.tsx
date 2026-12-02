@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -17,18 +24,27 @@ import {
   Download,
   Maximize2,
   ExternalLink,
+  Pencil,
   Smartphone,
+  Trash2,
   Trophy,
   Users,
   ChartColumn,
   Wine,
 } from 'lucide-react'
 import {
+  SHEET_KIND_CATEGORY,
+  SHEET_KIND_LABEL,
+  sheetKindFromCategory,
+} from '../../data/criteria'
+import type { WineSheetKind } from '../../types'
+import {
   AMATEUR_TAGS,
   type AmateurTagId,
 } from '../../data/amateurCriteria'
 import { BrandMark } from '../../components/BrandMark'
 import { DataRetentionNotice } from '../../components/DataRetentionNotice'
+import { QrCode } from '../../components/QrCode'
 import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection } from '../../lib/printReport'
 import {
@@ -38,6 +54,7 @@ import {
   gestionPath,
   joinLink,
   participantLink,
+  PRO_MAX_WINES,
   proApi,
   resultsLink,
   tastingKindLabel,
@@ -46,6 +63,7 @@ import {
   type ProAdminSection,
   type ProAdminView,
   type ProParticipantAdmin,
+  type ProWine,
   type TasterMode,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
@@ -65,6 +83,12 @@ const SECTIONS: Array<{
     title: 'Catadores y enlaces',
     desc: 'Gestionar participantes y WhatsApp',
     Icon: Users,
+  },
+  {
+    id: 'vinos',
+    title: 'Vinos de la cata',
+    desc: `Editar o añadir (máx. ${PRO_MAX_WINES})`,
+    Icon: Wine,
   },
   {
     id: 'comparativa',
@@ -159,6 +183,15 @@ export function ProAdminDashboard() {
   const [shareAdminUrl, setShareAdminUrl] = useState('')
   const [resultsUrl, setResultsUrl] = useState('')
   const [joinUrl, setJoinUrl] = useState('')
+  const [editingWineId, setEditingWineId] = useState<string | null>(null)
+  const [wineForm, setWineForm] = useState({
+    name: '',
+    winery: '',
+    variety: '',
+    vintage: '',
+    sheetKind: 'tranquilo' as WineSheetKind,
+  })
+  const [addingWine, setAddingWine] = useState(false)
 
   /** Superadmin = acceso con PIN desde Catas privadas */
   const isSuperAdmin = !adminToken && !!tastingId
@@ -471,9 +504,17 @@ export function ProAdminDashboard() {
     }
   }
 
-  async function createJoinOnce() {
+  async function createOrRegenerateJoin(force = false) {
     if (!auth || !view) return
-    if (joinUrl || view.has_join_link) return
+    if (!force && (joinUrl || view.has_join_link)) return
+    if (force && view.has_join_link) {
+      if (
+        !window.confirm(
+          '¿Generar un nuevo enlace de grupo? El enlace anterior (WhatsApp, QR guardados) dejará de funcionar.',
+        )
+      )
+        return
+    }
     setBusy('join')
     try {
       const res = await proApi.issueJoinLink(auth)
@@ -481,8 +522,129 @@ export function ProAdminDashboard() {
       setJoinUrl(url)
       persistSession(view.tasting_id, { join_token: res.join_token })
       await copy(url, 'join')
+      await load()
     } catch (e) {
       window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  function startEditWine(w: ProWine) {
+    setAddingWine(false)
+    setEditingWineId(w.sample_id)
+    setWineForm({
+      name: w.name ?? '',
+      winery: w.winery ?? '',
+      variety: w.variety ?? '',
+      vintage: w.vintage ?? '',
+      sheetKind: sheetKindFromCategory(w.category),
+    })
+  }
+
+  function startAddWine() {
+    setEditingWineId(null)
+    setAddingWine(true)
+    setWineForm({
+      name: '',
+      winery: '',
+      variety: '',
+      vintage: '',
+      sheetKind: 'tranquilo',
+    })
+  }
+
+  function cancelWineForm() {
+    setEditingWineId(null)
+    setAddingWine(false)
+  }
+
+  async function saveWineEdit() {
+    if (!auth || !editingWineId) return
+    const name = wineForm.name.trim()
+    if (name.length < 2) {
+      window.alert('Indica el nombre del vino (mínimo 2 caracteres).')
+      return
+    }
+    setBusy('wine-edit')
+    try {
+      await proApi.updateTastingWine(auth, editingWineId, {
+        name,
+        winery: wineForm.winery.trim() || null,
+        category: SHEET_KIND_CATEGORY[wineForm.sheetKind],
+        variety: wineForm.variety.trim() || null,
+        vintage: wineForm.vintage.trim() || null,
+      })
+      cancelWineForm()
+      await load()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Error'
+      window.alert(msg === 'NAME_INVALID' ? 'Nombre no válido.' : msg)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function saveWineAdd() {
+    if (!auth) return
+    const name = wineForm.name.trim()
+    if (name.length < 2) {
+      window.alert('Indica el nombre del vino (mínimo 2 caracteres).')
+      return
+    }
+    setBusy('wine-add')
+    try {
+      await proApi.addTastingWine(auth, {
+        name,
+        winery: wineForm.winery.trim() || null,
+        category: SHEET_KIND_CATEGORY[wineForm.sheetKind],
+        variety: wineForm.variety.trim() || null,
+        vintage: wineForm.vintage.trim() || null,
+      })
+      cancelWineForm()
+      await load()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Error'
+      window.alert(
+        msg === 'WINE_LIMIT'
+          ? `Máximo ${PRO_MAX_WINES} vinos por cata.`
+          : msg === 'TASTING_CLOSED'
+            ? 'La cata está cerrada.'
+            : msg === 'NAME_INVALID'
+              ? 'Nombre no válido.'
+              : msg,
+      )
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function removeWine(w: ProWine) {
+    if (!auth || !view) return
+    if (view.wines.length <= 1) {
+      window.alert('Debe quedar al menos un vino en la cata.')
+      return
+    }
+    if (
+      !window.confirm(
+        `¿Quitar «${wineLabel(w)}» de la cata? Se borrarán las puntuaciones de ese vino.`,
+      )
+    )
+      return
+    setBusy(`wine-rm-${w.sample_id}`)
+    try {
+      await proApi.removeTastingWine(auth, w.sample_id)
+      if (editingWineId === w.sample_id) cancelWineForm()
+      await load()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Error'
+      window.alert(
+        msg === 'WINE_MIN'
+          ? 'Debe quedar al menos un vino.'
+          : msg === 'TASTING_CLOSED'
+            ? 'La cata está cerrada.'
+            : msg,
+      )
     } finally {
       setBusy('')
     }
@@ -742,61 +904,74 @@ export function ProAdminDashboard() {
               </div>
             </section>
 
-            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-3">
+            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
                     Enlace de grupo
                   </h2>
                   <p className="mt-1 text-xs text-stone-500">
-                    Un solo link estable: no se regenera para no romper WhatsApp ni invitaciones.
+                    Comparte el enlace o el QR. Si lo perdiste, genera uno nuevo (el anterior dejará de
+                    valer).
                   </p>
                 </div>
-                {!joinUrl && !view.has_join_link && (
+                {!joinUrl && (
                   <button
                     type="button"
                     disabled={busy === 'join'}
-                    onClick={() => void createJoinOnce()}
+                    onClick={() => void createOrRegenerateJoin(view.has_join_link)}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                   >
                     <Link2 className="size-3.5" />
-                    Crear enlace de grupo
+                    {view.has_join_link ? 'Generar nuevo enlace' : 'Crear enlace de grupo'}
                   </button>
                 )}
               </div>
               {joinUrl ? (
-                <div className="space-y-3">
-                  <a
-                    href={joinUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block break-all rounded-xl border-2 border-brand/20 bg-[#f7efe8] px-4 py-4 text-lg sm:text-xl font-black text-stone-900 leading-snug hover:text-brand"
-                  >
-                    {joinUrl.replace(/^https?:\/\//i, '')}
-                  </a>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void copy(joinUrl, 'join')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+                <div className="grid gap-4 sm:grid-cols-[auto_1fr] items-start">
+                  <QrCode data={joinUrl} size={168} label="Escanear para unirse" />
+                  <div className="space-y-3 min-w-0">
+                    <a
+                      href={joinUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block break-all rounded-xl border-2 border-brand/20 bg-[#f7efe8] px-4 py-4 text-base sm:text-lg font-black text-stone-900 leading-snug hover:text-brand"
                     >
-                      {copied === 'join' ? <Check className="size-4" /> : <Copy className="size-4" />}
-                      {copied === 'join' ? 'Copiado' : 'Copiar enlace'}
-                    </button>
-                    <Link
-                      to={sectionPath('enlace')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-bold text-stone-700"
-                    >
-                      <Smartphone className="size-4" />
-                      Ver en grande
-                    </Link>
+                      {joinUrl.replace(/^https?:\/\//i, '')}
+                    </a>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void copy(joinUrl, 'join')}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+                      >
+                        {copied === 'join' ? <Check className="size-4" /> : <Copy className="size-4" />}
+                        {copied === 'join' ? 'Copiado' : 'Copiar enlace'}
+                      </button>
+                      <Link
+                        to={sectionPath('enlace')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-bold text-stone-700"
+                      >
+                        <Smartphone className="size-4" />
+                        Ver en grande
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={busy === 'join'}
+                        onClick={() => void createOrRegenerateJoin(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-xs font-bold text-stone-500 disabled:opacity-40"
+                      >
+                        <RefreshCw className="size-3.5" />
+                        Regenerar
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-stone-400">
+                <p className="text-sm text-stone-500">
                   {view.has_join_link
-                    ? 'El enlace de grupo ya existe (creado en otro dispositivo). Cópialo desde ese móvil. No lo regeneramos para no invalidar invitaciones.'
-                    : 'Aún no hay enlace de grupo. Créalo una sola vez y compártelo.'}
+                    ? 'El enlace se creó en otro dispositivo y aquí no está guardado. Pulsa «Generar nuevo enlace» para obtener uno usable (con QR).'
+                    : 'Aún no hay enlace de grupo. Créalo y compártelo por WhatsApp o con el QR.'}
                 </p>
               )}
             </section>
@@ -824,6 +999,24 @@ export function ProAdminDashboard() {
               </div>
             </section>
 
+            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                  Vinos de la cata
+                </h2>
+                <p className="mt-1 text-sm text-stone-600">
+                  {view.wines.length}/{PRO_MAX_WINES} vinos · edita datos o añade hasta el máximo
+                </p>
+              </div>
+              <Link
+                to={sectionPath('vinos')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+              >
+                <Pencil className="size-4" />
+                Editar vinos
+              </Link>
+            </section>
+
             <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {SECTIONS.map(({ id, title, desc, Icon }) => (
                 <Link
@@ -840,6 +1033,132 @@ export function ProAdminDashboard() {
               ))}
             </section>
           </>
+        )}
+
+        {section === 'vinos' && (
+          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                  Vinos de la cata
+                </h2>
+                <p className="mt-1 text-xs text-stone-500">
+                  {view.wines.length}/{PRO_MAX_WINES} · ficha tranquilo o espumoso según el tipo
+                </p>
+              </div>
+              {view.status === 'open' && view.wines.length < PRO_MAX_WINES && !addingWine && (
+                <button
+                  type="button"
+                  onClick={startAddWine}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white"
+                >
+                  <Plus className="size-3.5" />
+                  Añadir vino
+                </button>
+              )}
+            </div>
+
+            {addingWine && (
+              <div className="px-5 py-4 border-b border-stone-100 bg-brand-soft/40 space-y-3">
+                <p className="text-sm font-extrabold text-brand">Nuevo vino</p>
+                <WineEditFields form={wineForm} setForm={setWineForm} />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy === 'wine-add'}
+                    onClick={() => void saveWineAdd()}
+                    className="rounded-xl bg-brand px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                  >
+                    Guardar vino
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelWineForm}
+                    className="rounded-xl border border-stone-200 px-3 py-2 text-xs font-bold text-stone-600"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <ul className="divide-y divide-stone-100">
+              {[...view.wines]
+                .sort((a, b) => a.sort_order - b.sort_order)
+                .map((w) => {
+                  const editing = editingWineId === w.sample_id
+                  return (
+                    <li key={w.sample_id} className="px-5 py-4 space-y-3">
+                      {editing ? (
+                        <>
+                          <p className="text-sm font-extrabold text-stone-900">Editar vino</p>
+                          <WineEditFields form={wineForm} setForm={setWineForm} />
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={busy === 'wine-edit'}
+                              onClick={() => void saveWineEdit()}
+                              className="rounded-xl bg-brand px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                            >
+                              Guardar cambios
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelWineForm}
+                              className="rounded-xl border border-stone-200 px-3 py-2 text-xs font-bold text-stone-600"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-black text-stone-900">
+                              {w.sort_order}. {wineLabel(w)}
+                            </p>
+                            <p className="mt-0.5 text-xs text-stone-500">
+                              {SHEET_KIND_LABEL[sheetKindFromCategory(w.category)]}
+                              {w.winery ? ` · ${w.winery}` : ''}
+                              {w.variety ? ` · ${w.variety}` : ''}
+                              {w.vintage ? ` · ${w.vintage}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startEditWine(w)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-bold text-stone-700"
+                            >
+                              <Pencil className="size-3.5" />
+                              Editar
+                            </button>
+                            {view.status === 'open' && view.wines.length > 1 && (
+                              <button
+                                type="button"
+                                disabled={busy === `wine-rm-${w.sample_id}`}
+                                onClick={() => void removeWine(w)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 disabled:opacity-40"
+                              >
+                                <Trash2 className="size-3.5" />
+                                Quitar
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+            </ul>
+
+            {view.status === 'closed' && (
+              <p className="px-5 py-3 text-xs text-amber-800 bg-amber-50 border-t border-amber-100">
+                Cata cerrada: puedes editar datos, pero no añadir ni quitar vinos. Reabre la cata para
+                eso.
+              </p>
+            )}
+          </section>
         )}
 
         {section === 'catadores' && (
@@ -1132,38 +1451,49 @@ export function ProAdminDashboard() {
             </div>
 
             {joinUrl ? (
-              <BigLinkCard
-                title="Unirse a la cata"
-                url={joinUrl}
-                copied={copied === 'join'}
-                onCopy={() => void copy(joinUrl, 'join')}
-              />
-            ) : view.has_join_link ? (
-              <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-8 text-center space-y-3">
-                <p className="text-lg font-black text-stone-900">
-                  El enlace está en otro dispositivo
-                </p>
-                <p className="text-sm text-stone-600 max-w-md mx-auto">
-                  Se creó en otro móvil/ordenador. Ábrelo allí y pulsa «Copiar enlace», o vuelve al
-                  panel y usa el enlace que guardaste en WhatsApp.
-                </p>
-                <Link
-                  to={basePath}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
-                >
-                  Volver al panel
-                </Link>
+              <div className="space-y-5">
+                <div className="flex justify-center">
+                  <QrCode data={joinUrl} size={280} label="Escanear para unirse a la cata" />
+                </div>
+                <BigLinkCard
+                  title="Unirse a la cata"
+                  url={joinUrl}
+                  copied={copied === 'join'}
+                  onCopy={() => void copy(joinUrl, 'join')}
+                />
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    disabled={busy === 'join'}
+                    onClick={() => void createOrRegenerateJoin(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-4 py-2.5 text-xs font-bold text-stone-500 disabled:opacity-40"
+                  >
+                    <RefreshCw className="size-3.5" />
+                    Regenerar enlace y QR
+                  </button>
+                </div>
               </div>
             ) : (
-              <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-5 py-8 text-center space-y-3">
-                <p className="text-lg font-black text-stone-900">Aún no hay enlace de grupo</p>
-                <p className="text-sm text-stone-600">Créalo en el panel principal (una sola vez).</p>
-                <Link
-                  to={basePath}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+              <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-5 py-8 text-center space-y-4">
+                <p className="text-lg font-black text-stone-900">
+                  {view.has_join_link
+                    ? 'El enlace no está en este dispositivo'
+                    : 'Aún no hay enlace de grupo'}
+                </p>
+                <p className="text-sm text-stone-600 max-w-md mx-auto">
+                  {view.has_join_link
+                    ? 'Genera un nuevo enlace aquí. Incluye QR para escanear con el móvil. El enlace anterior dejará de funcionar.'
+                    : 'Crea el enlace de grupo para compartirlo o mostrar el QR.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={busy === 'join'}
+                  onClick={() => void createOrRegenerateJoin(view.has_join_link)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-40"
                 >
-                  Ir al panel
-                </Link>
+                  <Link2 className="size-4" />
+                  {view.has_join_link ? 'Generar nuevo enlace + QR' : 'Crear enlace + QR'}
+                </button>
               </div>
             )}
 
@@ -1194,6 +1524,99 @@ export function ProAdminDashboard() {
           {appVersionLine()}
         </p>
       </div>
+    </div>
+  )
+}
+
+function WineEditFields({
+  form,
+  setForm,
+}: {
+  form: {
+    name: string
+    winery: string
+    variety: string
+    vintage: string
+    sheetKind: WineSheetKind
+  }
+  setForm: Dispatch<
+    SetStateAction<{
+      name: string
+      winery: string
+      variety: string
+      vintage: string
+      sheetKind: WineSheetKind
+    }>
+  >
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="sm:col-span-2 space-y-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+          Tipo de ficha
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {(['tranquilo', 'espumoso'] as WineSheetKind[]).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, sheetKind: kind }))}
+              className={`rounded-lg px-3 py-1.5 text-xs font-extrabold border transition ${
+                form.sheetKind === kind
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-stone-200 bg-white text-stone-700'
+              }`}
+            >
+              {SHEET_KIND_LABEL[kind]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="block space-y-1 sm:col-span-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+          Nombre *
+        </span>
+        <input
+          className="field"
+          value={form.name}
+          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+          placeholder="Nombre del vino"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+          Bodega
+        </span>
+        <input
+          className="field"
+          value={form.winery}
+          onChange={(e) => setForm((f) => ({ ...f, winery: e.target.value }))}
+          placeholder="Bodega"
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+          Añada
+        </span>
+        <input
+          className="field"
+          value={form.vintage}
+          onChange={(e) => setForm((f) => ({ ...f, vintage: e.target.value }))}
+          placeholder="2023"
+          inputMode="numeric"
+        />
+      </label>
+      <label className="block space-y-1 sm:col-span-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+          Variedad
+        </span>
+        <input
+          className="field"
+          value={form.variety}
+          onChange={(e) => setForm((f) => ({ ...f, variety: e.target.value }))}
+          placeholder="Variedad"
+        />
+      </label>
     </div>
   )
 }

@@ -125,7 +125,7 @@ export type ProAdminAuth =
 function rpcError(error: { message: string } | null): never {
   const msg = error?.message ?? 'Error desconocido'
   const code = msg.match(
-    /TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED|MODE_INVALID|MODE_LOCKED|MODE_REQUIRED|TAGS_INVALID|TASTING_NOT_FOUND|FEEDBACK_EMPTY|RESULTS_TOKEN_INVALID|JOIN_TOKEN_INVALID|KIND_INVALID|NAME_INVALID/,
+    /TOKEN_INVALID|TOKEN_REVOKED|TASTING_CLOSED|SAMPLE_NOT_IN_TASTING|ADMIN_TOKEN_INVALID|PIN_INVALID|PIN_REQUIRED|BOOTSTRAP_INVALID|BOOTSTRAP_REQUIRED|SAMPLES_NOT_FOUND|PARTICIPANT_NOT_FOUND|PARTICIPANTS_REQUIRED|MODE_INVALID|MODE_LOCKED|MODE_REQUIRED|TAGS_INVALID|TASTING_NOT_FOUND|FEEDBACK_EMPTY|RESULTS_TOKEN_INVALID|JOIN_TOKEN_INVALID|KIND_INVALID|NAME_INVALID|WINE_LIMIT|WINE_MIN/,
   )?.[0]
   throw new Error(code ?? msg)
 }
@@ -401,6 +401,113 @@ export const proApi = {
     )
   },
 
+  updateTastingWine(
+    auth: ProAdminAuth,
+    sampleId: string,
+    data: {
+      name: string
+      winery?: string | null
+      category?: string | null
+      variety?: string | null
+      vintage?: string | null
+    },
+  ) {
+    const payload = {
+      p_sample_id: sampleId,
+      p_name: data.name,
+      p_winery: data.winery ?? null,
+      p_category: data.category ?? null,
+      p_variety: data.variety ?? null,
+      p_vintage: data.vintage ?? null,
+    }
+    if (auth.kind === 'token') {
+      return rpc<{
+        sample_id: string
+        name: string | null
+        winery: string | null
+        category: string | null
+        variety: string | null
+        vintage: string | null
+      }>('pro_admin_update_tasting_wine', {
+        p_admin_token: auth.adminToken,
+        ...payload,
+      })
+    }
+    return rpc<{
+      sample_id: string
+      name: string | null
+      winery: string | null
+      category: string | null
+      variety: string | null
+      vintage: string | null
+    }>('pro_admin_update_tasting_wine_by_pin', {
+      p_pin: auth.pin,
+      p_tasting_id: auth.tastingId,
+      ...payload,
+    })
+  },
+
+  addTastingWine(
+    auth: ProAdminAuth,
+    data: {
+      name: string
+      winery?: string | null
+      category?: string | null
+      variety?: string | null
+      vintage?: string | null
+    },
+  ) {
+    const payload = {
+      p_name: data.name,
+      p_winery: data.winery ?? null,
+      p_category: data.category ?? null,
+      p_variety: data.variety ?? null,
+      p_vintage: data.vintage ?? null,
+    }
+    if (auth.kind === 'token') {
+      return rpc<{
+        sample_id: string
+        sort_order: number
+        name: string | null
+        winery: string | null
+        category: string | null
+        variety: string | null
+        vintage: string | null
+        wine_count: number
+      }>('pro_admin_add_tasting_wine', {
+        p_admin_token: auth.adminToken,
+        ...payload,
+      })
+    }
+    return rpc<{
+      sample_id: string
+      sort_order: number
+      name: string | null
+      winery: string | null
+      category: string | null
+      variety: string | null
+      vintage: string | null
+      wine_count: number
+    }>('pro_admin_add_tasting_wine_by_pin', {
+      p_pin: auth.pin,
+      p_tasting_id: auth.tastingId,
+      ...payload,
+    })
+  },
+
+  removeTastingWine(auth: ProAdminAuth, sampleId: string) {
+    if (auth.kind === 'token') {
+      return rpc<{ ok: boolean; sample_id: string; wine_count: number }>(
+        'pro_admin_remove_tasting_wine',
+        { p_admin_token: auth.adminToken, p_sample_id: sampleId },
+      )
+    }
+    return rpc<{ ok: boolean; sample_id: string; wine_count: number }>(
+      'pro_admin_remove_tasting_wine_by_pin',
+      { p_pin: auth.pin, p_tasting_id: auth.tastingId, p_sample_id: sampleId },
+    )
+  },
+
   issueResultsLink(auth: ProAdminAuth) {
     if (auth.kind === 'token') {
       return rpc<{ tasting_id: string; name: string; results_token: string }>(
@@ -494,9 +601,13 @@ export function tastingKindLabel(kind: TastingKind | null | undefined): string {
 
 export type ProAdminSection =
   | 'catadores'
+  | 'vinos'
   | 'comparativa'
   | 'amateur'
   | 'notas'
   | 'clasificacion'
   | 'ruleta'
   | 'enlace'
+
+/** Máximo de vinos por cata privada */
+export const PRO_MAX_WINES = 5

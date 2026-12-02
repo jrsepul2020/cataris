@@ -20,6 +20,7 @@ import {
   calcTotal,
   getMedal,
   isComplete,
+  sheetKindFromCategory,
   TOTAL_CRITERIA,
 } from '../data/criteria'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -289,10 +290,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const existing = scores.find(
         (s) => s.sample_id === sampleId && s.taster_name === TASTER_KEY,
       )
+      const sample = samples.find((s) => s.id === sampleId)
+      const sheetKind = sheetKindFromCategory(sample?.category)
       const base = existing ?? emptyScore(sampleId)
       const criteria = { ...base.criteria, [criterionId]: value }
       const total = calcTotal(criteria)
-      const completed = isComplete(criteria)
+      const completed = isComplete(criteria, sheetKind)
       const medal = getMedal(total, completed, settings.medalThresholds)
       const updated: ScoreRecord = {
         ...base,
@@ -307,7 +310,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : [...scores, updated]
       await persistScores(next, updated)
     },
-    [scores, settings.medalThresholds, persistScores],
+    [scores, samples, settings.medalThresholds, persistScores],
   )
 
   const setNotes = useCallback(

@@ -6,13 +6,14 @@ import { Card, PageBody, PageHeader } from '../components/PageHeader'
 import { MedalChip, StatusChip } from '../components/Chips'
 import { SensoryRadar, qualityRatio } from '../components/SensoryRadar'
 import {
-  ALL_CRITERIA,
-  CATEGORIES,
-  TOTAL_CRITERIA,
   calcCompleted,
   calcTotal,
+  categoriesForSheet,
+  criteriaForSheet,
   getMedal,
   optionColumnIndex,
+  sheetKindFromCategory,
+  totalCriteriaForSheet,
   toneForColumn,
 } from '../data/criteria'
 import { CATEGORY_COLOR, TONE_ACTIVE, TONE_IDLE } from '../data/tones'
@@ -34,31 +35,42 @@ export function Analisis() {
   const selectedId = useMemo(() => {
     const fromUrl = searchParams.get('muestra')
     if (fromUrl && samples.some((s) => s.id === fromUrl)) return fromUrl
-    const scored = samples.find((s) => calcCompleted(getScoreForSample(s.id)?.criteria ?? {}) > 0)
+    const scored = samples.find((s) => {
+      const kind = sheetKindFromCategory(s.category)
+      return calcCompleted(getScoreForSample(s.id)?.criteria ?? {}, kind) > 0
+    })
     return (scored ?? samples[0])?.id
   }, [searchParams, samples, getScoreForSample])
 
   const index = samples.findIndex((s) => s.id === selectedId)
   const sample = samples[index]
+  const sheetKind = sheetKindFromCategory(sample?.category)
+  const categories = categoriesForSheet(sheetKind)
+  const allCriteria = criteriaForSheet(sheetKind)
+  const totalCriteria = totalCriteriaForSheet(sheetKind)
   const score = sample ? getScoreForSample(sample.id) : undefined
   const criteria: ScoreMap = score?.criteria ?? {}
-  const done = calcCompleted(criteria)
+  const done = calcCompleted(criteria, sheetKind)
   const total = calcTotal(criteria)
-  const complete = done === TOTAL_CRITERIA
+  const complete = done === totalCriteria
   const medal = getMedal(total, complete, settings.medalThresholds)
 
-  /** Media por criterio de las demás muestras completas */
+  /** Media por criterio de las demás muestras completas del mismo tipo de ficha */
   const average = useMemo(() => {
-    const others = scores.filter(
-      (s) => s.sample_id !== selectedId && calcCompleted(s.criteria) === TOTAL_CRITERIA,
-    )
+    const others = scores.filter((s) => {
+      if (s.sample_id === selectedId) return false
+      const sm = samples.find((x) => x.id === s.sample_id)
+      const kind = sheetKindFromCategory(sm?.category)
+      if (kind !== sheetKind) return false
+      return calcCompleted(s.criteria, kind) === totalCriteriaForSheet(kind)
+    })
     if (others.length === 0) return null
     const avg: Partial<Record<CriterionId, number>> = {}
-    for (const c of ALL_CRITERIA) {
+    for (const c of allCriteria) {
       avg[c.id] = others.reduce((sum, s) => sum + qualityRatio(c.id, s.criteria[c.id]), 0) / others.length
     }
     return { ratios: avg, count: others.length }
-  }, [scores, selectedId])
+  }, [scores, selectedId, samples, sheetKind, allCriteria])
 
   const [draft, setDraft] = useState(score?.notes ?? '')
   const [notesSaved, setNotesSaved] = useState(false)
@@ -158,8 +170,10 @@ export function Analisis() {
               aria-label="Muestra a analizar"
             >
               {samples.map((s, i) => {
-                const d = calcCompleted(getScoreForSample(s.id)?.criteria ?? {})
-                const state = d === TOTAL_CRITERIA ? '✓' : d > 0 ? `${d}/${TOTAL_CRITERIA}` : 'sin catar'
+                const kind = sheetKindFromCategory(s.category)
+                const need = totalCriteriaForSheet(kind)
+                const d = calcCompleted(getScoreForSample(s.id)?.criteria ?? {}, kind)
+                const state = d === need ? '✓' : d > 0 ? `${d}/${need}` : 'sin catar'
                 return (
                   <option key={s.id} value={s.id}>
                     {i + 1}. {wineName(s)} — {state}
@@ -198,7 +212,11 @@ export function Analisis() {
               }
               bodyClassName="p-2 sm:p-5"
             >
-              <SensoryRadar scores={criteria} compare={compare && average ? average.ratios : undefined} />
+              <SensoryRadar
+                categories={categories}
+                scores={criteria}
+                compare={compare && average ? average.ratios : undefined}
+              />
               <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-3 pb-2 text-xs font-semibold text-stone-500">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2.5 w-5 rounded-sm bg-[#8e2440]/25 ring-2 ring-[#8e2440]" />
@@ -210,7 +228,7 @@ export function Analisis() {
                     Media de {average.count} {average.count === 1 ? 'muestra' : 'muestras'}
                   </span>
                 )}
-                {CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <span key={cat.id} className="inline-flex items-center gap-1.5">
                     <span className="size-2.5 rounded-full" style={{ background: CATEGORY_COLOR[cat.id] }} />
                     {CATEGORY_NAME[cat.id]}
@@ -227,11 +245,15 @@ export function Analisis() {
                   </span>
                   <span className="text-sm font-semibold text-stone-400">/ 100</span>
                 </div>
-                <StatusChip status={complete ? 'done' : done > 0 ? 'progress' : 'todo'} done={done} />
+                <StatusChip
+                  status={complete ? 'done' : done > 0 ? 'progress' : 'todo'}
+                  done={done}
+                  totalCriteria={totalCriteria}
+                />
                 {settings.showMedal && <MedalChip medal={medal} />}
               </div>
               <div className="grid gap-3.5 sm:grid-cols-2">
-                {CATEGORIES.map((cat) => {
+                {categories.map((cat) => {
                   const max = cat.criteria.reduce((s, c) => s + Math.max(...c.options), 0)
                   const got = cat.criteria.reduce((s, c) => s + (criteria[c.id] ?? 0), 0)
                   const pct = Math.round((got / max) * 100)
@@ -265,7 +287,7 @@ export function Analisis() {
               action={<span className="text-xs font-semibold text-stone-400">Se guardan al pulsar</span>}
             >
               <div className="divide-y divide-stone-100">
-                {CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <div key={cat.id}>
                     <p
                       className="px-4 sm:px-5 py-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-white"

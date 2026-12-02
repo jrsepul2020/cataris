@@ -4,12 +4,14 @@ import { NextWineModal, SavedModal } from '../components/SaveFlowModals'
 import { ChevronLeft, Home, ChevronRight, RotateCcw, StickyNote } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import {
-  CATEGORIES,
-  TOTAL_CRITERIA,
   calcCompleted,
   calcTotal,
+  categoriesForSheet,
   getMedal,
   medalLabel,
+  sheetKindFromCategory,
+  SHEET_KIND_LABEL,
+  totalCriteriaForSheet,
 } from '../data/criteria'
 import { CriteriaSection } from '../components/CriteriaSection'
 import { ScoringGrid } from '../components/ScoringGrid'
@@ -61,14 +63,17 @@ export function FichaCata() {
   const navigate = useNavigate()
 
   const sample = samples[index]
+  const sheetKind = sheetKindFromCategory(sample?.category)
+  const categories = categoriesForSheet(sheetKind)
+  const totalCriteria = totalCriteriaForSheet(sheetKind)
   const score = sample ? getScoreForSample(sample.id) : undefined
   const criteria = score?.criteria ?? {}
   const notes = score?.notes ?? ''
-  const done = calcCompleted(criteria)
+  const done = calcCompleted(criteria, sheetKind)
   const total = calcTotal(criteria)
-  const medal = getMedal(total, done === TOTAL_CRITERIA, settings.medalThresholds)
+  const medal = getMedal(total, done === totalCriteria, settings.medalThresholds)
   const signature = criteriaSignature(criteria)
-  const pending = done === TOTAL_CRITERIA && sample != null && savedSigs[sample.id] !== signature
+  const pending = done === totalCriteria && sample != null && savedSigs[sample.id] !== signature
 
   const canPrev = index > 0
   const canNext = index < samples.length - 1
@@ -79,14 +84,16 @@ export function FichaCata() {
   const nextPendingIndex = (() => {
     for (let step = 1; step < samples.length; step++) {
       const i = (index + step) % samples.length
-      const c = getScoreForSample(samples[i].id)?.criteria ?? {}
-      if (calcCompleted(c) < TOTAL_CRITERIA) return i
+      const s = samples[i]
+      const kind = sheetKindFromCategory(s.category)
+      const c = getScoreForSample(s.id)?.criteria ?? {}
+      if (calcCompleted(c, kind) < totalCriteriaForSheet(kind)) return i
     }
     return -1
   })()
 
   async function handleSave() {
-    if (!sample || done !== TOTAL_CRITERIA) return
+    if (!sample || done !== totalCriteria) return
     setSaving(true)
     try {
       await saveScore(sample.id)
@@ -157,6 +164,8 @@ export function FichaCata() {
               {wineName}
             </h1>
             <p className="text-xs md:text-sm font-semibold text-[#bfe3c9] truncate">
+              {SHEET_KIND_LABEL[sheetKind]}
+              {' · '}
               {sample.winery?.trim() || 'Bodega sin indicar'}
               <span className="text-white/45 tabular-nums">
                 {' · '}
@@ -194,6 +203,7 @@ export function FichaCata() {
           <div className="flex-1 min-w-0 min-h-0">
             <ScoringGrid
               flush
+              categories={categories}
               scores={criteria}
               onScore={(id, value) => void setCriterion(sample.id, id, value)}
             />
@@ -223,7 +233,7 @@ export function FichaCata() {
       {/* —— Móvil y tablet en vertical —— */}
       <div className="desk:hidden flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-3 p-1 sm:p-3 overflow-hidden">
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl bg-white border border-stone-200/70">
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <div
               key={cat.id}
               className="min-h-0 border-b-2 border-stone-200 last:border-b-0"
@@ -253,14 +263,14 @@ export function FichaCata() {
             </span>
             <span
               className={`mt-0.5 text-[10px] sm:text-xs font-extrabold uppercase tracking-wide tabular-nums leading-none ${
-                settings.showMedal && done === TOTAL_CRITERIA
+                settings.showMedal && done === totalCriteria
                   ? medalTextClass(medal)
                   : 'text-stone-400'
               }`}
             >
-              {settings.showMedal && done === TOTAL_CRITERIA
+              {settings.showMedal && done === totalCriteria
                 ? medalLabel(medal)
-                : `${done}/${TOTAL_CRITERIA}`}
+                : `${done}/${totalCriteria}`}
             </span>
           </div>
           <button
@@ -281,6 +291,7 @@ export function FichaCata() {
             saved={saved}
             pending={pending}
             onSave={() => void handleSave()}
+            totalCriteria={totalCriteria}
             className="flex-1 min-w-0 min-h-14 sm:min-h-20 px-2 text-xs sm:text-lg leading-tight"
           />
         </div>

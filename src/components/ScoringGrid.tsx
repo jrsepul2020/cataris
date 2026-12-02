@@ -14,10 +14,12 @@ const LABEL_COL = 'w-32 lg:w-36 xl:w-40'
 export function ScoringGrid({
   scores,
   onScore,
+  categories = CATEGORIES,
   flush = false,
 }: {
   scores: ScoreMap
   onScore: (id: CriterionId, value: number) => void
+  categories?: CategoryDef[]
   /** Sin marco propio: va dentro de un contenedor compartido con la barra lateral */
   flush?: boolean
 }) {
@@ -51,7 +53,7 @@ export function ScoringGrid({
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col">
-        {CATEGORIES.map((cat) => (
+        {categories.map((cat) => (
           <CategoryBlock key={cat.id} category={cat} scores={scores} onScore={onScore} />
         ))}
       </div>

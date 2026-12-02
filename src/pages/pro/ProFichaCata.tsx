@@ -8,12 +8,14 @@ import {
   type ProWine,
 } from '../../lib/proTasting'
 import {
-  CATEGORIES,
-  TOTAL_CRITERIA,
   calcCompleted,
   calcTotal,
+  categoriesForSheet,
   getMedal,
   medalLabel,
+  sheetKindFromCategory,
+  SHEET_KIND_LABEL,
+  totalCriteriaForSheet,
 } from '../../data/criteria'
 import { ScoringGrid } from '../../components/ScoringGrid'
 import { CriteriaSection } from '../../components/CriteriaSection'
@@ -81,11 +83,14 @@ export function ProFichaCata() {
     [session, sampleId],
   )
 
-  const done = calcCompleted(criteria)
+  const sheetKind = sheetKindFromCategory(wine?.category)
+  const categories = categoriesForSheet(sheetKind)
+  const totalCriteria = totalCriteriaForSheet(sheetKind)
+  const done = calcCompleted(criteria, sheetKind)
   const total = calcTotal(criteria)
-  const medal = getMedal(total, done === TOTAL_CRITERIA)
+  const medal = getMedal(total, done === totalCriteria)
   const signature = sig(criteria)
-  const pending = done === TOTAL_CRITERIA && signature !== savedSig
+  const pending = done === totalCriteria && signature !== savedSig
   const canEdit = session?.can_edit === true
 
   function setCriterion(id: CriterionId, value: number) {
@@ -95,7 +100,7 @@ export function ProFichaCata() {
   }
 
   async function handleSave() {
-    if (!canEdit || done !== TOTAL_CRITERIA) return
+    if (!canEdit || done !== totalCriteria) return
     setSaving(true)
     try {
       await proApi.upsertScore({
@@ -169,6 +174,8 @@ export function ProFichaCata() {
               {wineLabel(wine)}
             </h1>
             <p className="text-xs md:text-sm font-semibold text-brand-muted truncate">
+              {SHEET_KIND_LABEL[sheetKind]}
+              {' · '}
               {wine.winery?.trim() || 'Bodega sin indicar'}
             </p>
           </div>
@@ -185,7 +192,12 @@ export function ProFichaCata() {
       <div className="hidden desk:flex flex-1 min-h-0 p-2 overflow-hidden w-full">
         <div className="flex flex-1 min-h-0 min-w-0 rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-sm">
           <div className="flex-1 min-w-0 min-h-0">
-            <ScoringGrid flush scores={criteria} onScore={setCriterion} />
+            <ScoringGrid
+              flush
+              categories={categories}
+              scores={criteria}
+              onScore={setCriterion}
+            />
           </div>
           <aside className="w-[240px] xl:w-[280px] shrink-0 min-h-0 flex flex-col gap-3 border-l border-stone-200 bg-stone-50/80 p-4 overflow-hidden">
             <div className="shrink-0 flex items-end justify-between gap-2">
@@ -201,7 +213,7 @@ export function ProFichaCata() {
                 </p>
               </div>
               <p className={`text-sm font-extrabold ${medalTextClass(medal)}`}>
-                {done === TOTAL_CRITERIA ? medalLabel(medal) : `${done}/${TOTAL_CRITERIA}`}
+                {done === totalCriteria ? medalLabel(medal) : `${done}/${totalCriteria}`}
               </p>
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
@@ -227,6 +239,7 @@ export function ProFichaCata() {
               saved={saved}
               pending={pending && canEdit}
               onSave={() => void handleSave()}
+              totalCriteria={totalCriteria}
               className="w-full min-h-12 text-sm"
             />
           </aside>
@@ -235,7 +248,7 @@ export function ProFichaCata() {
 
       <div className="desk:hidden flex-1 min-h-0 flex flex-col gap-1.5 p-1 overflow-hidden">
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl bg-white border border-stone-200/70">
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <div
               key={cat.id}
               className="min-h-0 border-b-2 border-stone-200 last:border-b-0"
@@ -258,8 +271,8 @@ export function ProFichaCata() {
             <span className={`text-[1.9rem] font-black tabular-nums leading-none ${total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'}`}>
               {total}
             </span>
-            <span className={`mt-0.5 text-[10px] font-extrabold uppercase tracking-wide ${done === TOTAL_CRITERIA ? medalTextClass(medal) : 'text-stone-400'}`}>
-              {done === TOTAL_CRITERIA ? medalLabel(medal) : `${done}/${TOTAL_CRITERIA}`}
+            <span className={`mt-0.5 text-[10px] font-extrabold uppercase tracking-wide ${done === totalCriteria ? medalTextClass(medal) : 'text-stone-400'}`}>
+              {done === totalCriteria ? medalLabel(medal) : `${done}/${totalCriteria}`}
             </span>
           </div>
           <button
@@ -279,6 +292,7 @@ export function ProFichaCata() {
             saved={saved}
             pending={pending && canEdit}
             onSave={() => void handleSave()}
+            totalCriteria={totalCriteria}
             className="flex-1 min-w-0 min-h-14 px-2 text-xs leading-tight"
           />
         </div>

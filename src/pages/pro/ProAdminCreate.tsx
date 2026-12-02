@@ -9,14 +9,21 @@ import {
   joinLink,
   participantLink,
   proApi,
+  PRO_MAX_WINES,
   type TastingKind,
 } from '../../lib/proTasting'
 import { wineName } from '../../lib/useSampleRows'
 import { isSupabaseConfigured } from '../../lib/supabase'
 import { appVersionLine } from '../../lib/version'
+import {
+  SHEET_KIND_CATEGORY,
+  SHEET_KIND_LABEL,
+  sheetKindFromCategory,
+} from '../../data/criteria'
+import type { WineSheetKind } from '../../types'
 
 const MAX_TASTERS = 50
-const MAX_WINES = 30
+const MAX_WINES = PRO_MAX_WINES
 
 const KINDS: Array<{ id: TastingKind; title: string; desc: string }> = [
   {
@@ -52,6 +59,7 @@ export function ProAdminCreate() {
   const [wineWinery, setWineWinery] = useState('')
   const [wineVintage, setWineVintage] = useState('')
   const [wineVariety, setWineVariety] = useState('')
+  const [wineSheetKind, setWineSheetKind] = useState<WineSheetKind>('tranquilo')
   const [addingWine, setAddingWine] = useState(false)
   const [wineMsg, setWineMsg] = useState('')
 
@@ -88,7 +96,7 @@ export function ProAdminCreate() {
         winery: wineWinery.trim() || null,
         vintage: wineVintage.trim() || null,
         variety: wineVariety.trim() || null,
-        category: null,
+        category: SHEET_KIND_CATEGORY[wineSheetKind],
         notes: null,
       })
       setSelected((prev) =>
@@ -100,6 +108,7 @@ export function ProAdminCreate() {
       setWineWinery('')
       setWineVintage('')
       setWineVariety('')
+      setWineSheetKind('tranquilo')
       setShowAddWine(false)
       setWineMsg(`Añadido y seleccionado: ${trimmed}`)
       setTimeout(() => setWineMsg(''), 2500)
@@ -323,6 +332,25 @@ export function ProAdminCreate() {
             <div className="rounded-xl border border-brand/20 bg-brand-soft/40 p-4 space-y-3">
               <p className="text-xs font-bold text-brand">Nuevo vino para esta cata</p>
               <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2 space-y-1.5">
+                  <span className="label">Tipo de ficha *</span>
+                  <div className="flex flex-wrap gap-2">
+                    {(['tranquilo', 'espumoso'] as WineSheetKind[]).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => setWineSheetKind(kind)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-extrabold border transition ${
+                          wineSheetKind === kind
+                            ? 'border-brand bg-brand text-white'
+                            : 'border-stone-200 bg-white text-stone-700'
+                        }`}
+                      >
+                        {SHEET_KIND_LABEL[kind]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <label className="block space-y-1.5 sm:col-span-2">
                   <span className="label">Nombre *</span>
                   <input
@@ -410,6 +438,9 @@ export function ProAdminCreate() {
                       <span className="min-w-0 flex-1">
                         <span className="block font-bold text-stone-900 truncate">
                           {wineName(s)}
+                          <span className="ml-1 text-[10px] font-bold text-stone-400">
+                            · {SHEET_KIND_LABEL[sheetKindFromCategory(s.category)]}
+                          </span>
                         </span>
                         <span className="block text-xs text-stone-500 truncate">
                           {[s.winery, s.vintage, s.variety, s.code ? `#${s.code}` : null]

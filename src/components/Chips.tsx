@@ -14,16 +14,20 @@ const STATUS_ICON = { done: CheckCircle2, progress: Clock3, todo: CircleDashed }
 export function StatusChip({
   status,
   done,
+  totalCriteria = TOTAL_CRITERIA,
   compact = false,
 }: {
   status: SampleStatus
   done?: number
+  totalCriteria?: number
   /** Solo icono (+ progreso si está en curso) */
   compact?: boolean
 }) {
   const Icon = STATUS_ICON[status]
   const label =
-    status === 'progress' && done != null ? `${done}/${TOTAL_CRITERIA}` : STATUS_LABEL[status]
+    status === 'progress' && done != null
+      ? `${done}/${totalCriteria}`
+      : STATUS_LABEL[status]
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold whitespace-nowrap tabular-nums ${STATUS_STYLE[status]}`}

@@ -1,5 +1,6 @@
-import type { CategoryDef, Medal, ScoreMap } from '../types'
+import type { CategoryDef, CriterionId, Medal, ScoreMap, WineSheetKind } from '../types'
 
+/** Ficha OIV — vinos tranquilos (100 puntos) */
 export const CATEGORIES: CategoryDef[] = [
   {
     id: 'vista',
@@ -66,6 +67,109 @@ export const CATEGORIES: CategoryDef[] = [
   },
 ]
 
+/** Ficha OIV — espumosos (100 puntos): incluye efervescencia e impresión */
+export const ESPUMOSO_CATEGORIES: CategoryDef[] = [
+  {
+    id: 'vista',
+    label: 'VISTA',
+    accent: '#b8865b',
+    criteria: [
+      { id: 'limpidez', label: 'Limpidez', options: [5, 3, 1] },
+      { id: 'color', label: 'Color y matices', options: [5, 4, 3, 2, 1] },
+      { id: 'efervescencia', label: 'Efervescencia', options: [5, 4, 3, 2, 1] },
+    ],
+  },
+  {
+    id: 'olfato',
+    label: 'OLFATO',
+    accent: '#7d6b8f',
+    criteria: [
+      { id: 'olfato_pureza', label: 'Pureza', options: [10, 9, 8, 7, 6] },
+      {
+        id: 'intensidad_aromatica',
+        label: 'Intensidad aromática',
+        options: [10, 9, 8, 7, 6],
+      },
+      {
+        id: 'complejidad_aromatica',
+        label: 'Complejidad aromática',
+        options: [10, 9, 8, 7, 6],
+      },
+    ],
+  },
+  {
+    id: 'sabor',
+    label: 'SABOR',
+    accent: '#5f7f68',
+    criteria: [
+      { id: 'sabor_impresion', label: 'Impresión', options: [5, 4, 3, 2, 1] },
+      { id: 'sabor_pureza', label: 'Pureza', options: [10, 9, 8, 7, 6] },
+      {
+        id: 'intensidad_sabores',
+        label: 'Intensidad de los sabores',
+        options: [10, 9, 8, 7, 6],
+      },
+      {
+        id: 'persistencia',
+        label: 'Complejidad y persistencia',
+        options: [10, 9, 8, 7, 6],
+      },
+    ],
+  },
+  {
+    id: 'global',
+    label: 'FINAL',
+    accent: '#9a5b5b',
+    criteria: [
+      {
+        id: 'equilibrio',
+        label: 'Equilibrio y armonía',
+        options: [10, 9, 8, 7, 6],
+      },
+      {
+        id: 'valoracion',
+        label: 'Valoración general',
+        options: [10, 9, 8, 7, 6],
+      },
+    ],
+  },
+]
+
+export const SHEET_KIND_LABEL: Record<WineSheetKind, string> = {
+  tranquilo: 'Vino tranquilo',
+  espumoso: 'Espumoso',
+}
+
+export const SHEET_KIND_CATEGORY: Record<WineSheetKind, string> = {
+  tranquilo: 'Vinos Tranquilos',
+  espumoso: 'Espumosos',
+}
+
+export function sheetKindFromCategory(
+  category: string | null | undefined,
+): WineSheetKind {
+  const c = (category ?? '').trim().toLowerCase()
+  if (c.includes('espumos')) return 'espumoso'
+  return 'tranquilo'
+}
+
+export function categoriesForSheet(kind: WineSheetKind): CategoryDef[] {
+  return kind === 'espumoso' ? ESPUMOSO_CATEGORIES : CATEGORIES
+}
+
+export function criteriaForSheet(kind: WineSheetKind) {
+  return categoriesForSheet(kind).flatMap((c) => c.criteria)
+}
+
+export function totalCriteriaForSheet(kind: WineSheetKind): number {
+  return criteriaForSheet(kind).length
+}
+
+export function maxScoreForSheet(kind: WineSheetKind): number {
+  return criteriaForSheet(kind).reduce((sum, c) => sum + Math.max(...c.options), 0)
+}
+
+/** @deprecated Prefer criteriaForSheet — alias de tranquilos */
 export const ALL_CRITERIA = CATEGORIES.flatMap((c) => c.criteria)
 export const TOTAL_CRITERIA = ALL_CRITERIA.length
 export const MAX_SCORE = ALL_CRITERIA.reduce(
@@ -113,12 +217,18 @@ export function calcTotal(scores: ScoreMap): number {
   return Object.values(scores).reduce((sum, v) => sum + (v ?? 0), 0)
 }
 
-export function calcCompleted(scores: ScoreMap): number {
-  return ALL_CRITERIA.filter((c) => scores[c.id] != null).length
+export function calcCompleted(
+  scores: ScoreMap,
+  kind: WineSheetKind = 'tranquilo',
+): number {
+  return criteriaForSheet(kind).filter((c) => scores[c.id] != null).length
 }
 
-export function isComplete(scores: ScoreMap): boolean {
-  return calcCompleted(scores) === TOTAL_CRITERIA
+export function isComplete(
+  scores: ScoreMap,
+  kind: WineSheetKind = 'tranquilo',
+): boolean {
+  return calcCompleted(scores, kind) === totalCriteriaForSheet(kind)
 }
 
 export function getMedal(
@@ -156,4 +266,11 @@ export function optionTone(
   if (ratio >= 0.66) return 'high'
   if (ratio >= 0.33) return 'mid'
   return 'low'
+}
+
+export function findCriterion(
+  id: CriterionId,
+  kind: WineSheetKind = 'tranquilo',
+) {
+  return criteriaForSheet(kind).find((c) => c.id === id)
 }

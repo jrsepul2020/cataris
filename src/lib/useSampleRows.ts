@@ -1,14 +1,22 @@
 import { useMemo } from 'react'
 import { useApp } from '../context/AppContext'
-import { TOTAL_CRITERIA, calcCompleted, calcTotal, getMedal } from '../data/criteria'
-import type { Medal, Sample } from '../types'
+import {
+  calcCompleted,
+  calcTotal,
+  getMedal,
+  sheetKindFromCategory,
+  totalCriteriaForSheet,
+} from '../data/criteria'
+import type { Medal, Sample, WineSheetKind } from '../types'
 
 export type SampleStatus = 'done' | 'progress' | 'todo'
 
 export interface SampleRow {
   sample: Sample
+  sheetKind: WineSheetKind
   done: number
   total: number
+  totalCriteria: number
   status: SampleStatus
   medal: Medal
   notes: string
@@ -29,13 +37,17 @@ export function useSampleRows(): SampleRow[] {
       samples.map((sample) => {
         const score = scores.find((s) => s.sample_id === sample.id)
         const criteria = score?.criteria ?? {}
-        const done = calcCompleted(criteria)
+        const sheetKind = sheetKindFromCategory(sample.category)
+        const totalCriteria = totalCriteriaForSheet(sheetKind)
+        const done = calcCompleted(criteria, sheetKind)
         const total = calcTotal(criteria)
-        const complete = done === TOTAL_CRITERIA
+        const complete = done === totalCriteria
         return {
           sample,
+          sheetKind,
           done,
           total,
+          totalCriteria,
           status: complete ? 'done' : done > 0 ? 'progress' : 'todo',
           medal: getMedal(total, complete, settings.medalThresholds),
           notes: score?.notes ?? '',

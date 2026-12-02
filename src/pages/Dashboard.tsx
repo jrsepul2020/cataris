@@ -13,7 +13,6 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { AppLogo } from '../components/AppLogo'
-import { TOTAL_CRITERIA } from '../data/criteria'
 import type { Medal } from '../types'
 import { Card, PageBody, PageHeader } from '../components/PageHeader'
 import { MEDAL_STYLE, MedalChip, ScoreValue, StatusChip } from '../components/Chips'
@@ -123,7 +122,7 @@ export function Dashboard() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f7c9d4]">
                     {next.status === 'progress'
-                      ? `Continuar · ${next.done}/${TOTAL_CRITERIA} criterios`
+                      ? `Continuar · ${next.done}/${next.totalCriteria} criterios`
                       : 'Siguiente muestra'}
                   </p>
                   <p className="mt-0.5 text-lg sm:text-xl font-black truncate">{wineName(next.sample)}</p>
@@ -178,7 +177,11 @@ export function Dashboard() {
                             </span>
                           )
                         ) : (
-                          <StatusChip status={r.status} done={r.done} />
+                          <StatusChip
+                            status={r.status}
+                            done={r.done}
+                            totalCriteria={r.totalCriteria}
+                          />
                         )}
                         <ScoreValue total={r.total} className="w-10 text-right text-xl" />
                         <ChevronRight className="size-4 shrink-0 text-stone-300" />

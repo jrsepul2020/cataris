@@ -5,6 +5,12 @@ import { useApp } from '../context/AppContext'
 import { Card, PageBody, PageHeader } from '../components/PageHeader'
 import { ScoreValue, StatusChip } from '../components/Chips'
 import { useSampleRows, wineName } from '../lib/useSampleRows'
+import {
+  SHEET_KIND_CATEGORY,
+  SHEET_KIND_LABEL,
+  sheetKindFromCategory,
+} from '../data/criteria'
+import type { WineSheetKind } from '../types'
 
 const BASE_CATEGORIES = ['Vinos Tranquilos', 'Espumosos', 'Generosos', 'Rosados', 'Dulces']
 
@@ -42,7 +48,8 @@ export function RegistrarMuestras() {
 
   const [name, setName] = useState('')
   const [winery, setWinery] = useState('')
-  const [category, setCategory] = useState('')
+  const [sheetKind, setSheetKind] = useState<WineSheetKind>('tranquilo')
+  const [category, setCategory] = useState(SHEET_KIND_CATEGORY.tranquilo)
   const [customCategory, setCustomCategory] = useState(false)
   const [variety, setVariety] = useState('')
   const [vintage, setVintage] = useState('')
@@ -51,6 +58,11 @@ export function RegistrarMuestras() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [added, setAdded] = useState<string | null>(null)
+
+  function chooseSheet(kind: WineSheetKind) {
+    setSheetKind(kind)
+    if (!customCategory) setCategory(SHEET_KIND_CATEGORY[kind])
+  }
 
   const categories = useMemo(() => {
     const extra = samples
@@ -67,7 +79,8 @@ export function RegistrarMuestras() {
   function reset() {
     setName('')
     setWinery('')
-    setCategory('')
+    setSheetKind('tranquilo')
+    setCategory(SHEET_KIND_CATEGORY.tranquilo)
     setCustomCategory(false)
     setVariety('')
     setVintage('')
@@ -88,18 +101,24 @@ export function RegistrarMuestras() {
       setError(`Ya existe una muestra con el código ${trimmedCode}.`)
       return
     }
+    const resolvedCategory =
+      category.trim() || SHEET_KIND_CATEGORY[sheetKind]
     setSaving(true)
     try {
       const created = await addSample({
         code: trimmedCode || null,
         name: trimmedName,
-        category: category.trim() || null,
+        category: resolvedCategory,
         winery: winery.trim() || null,
         variety: variety.trim() || null,
         vintage: vintage || null,
         notes: notes.trim() || null,
       })
-      setAdded(showCode ? `${trimmedName} (código ${created.code})` : trimmedName)
+      setAdded(
+        showCode
+          ? `${trimmedName} · ${SHEET_KIND_LABEL[sheetKind]} (código ${created.code})`
+          : `${trimmedName} · ${SHEET_KIND_LABEL[sheetKind]}`,
+      )
       setTimeout(() => setAdded(null), 3500)
       reset()
     } finally {
@@ -150,6 +169,23 @@ export function RegistrarMuestras() {
             </Card>
 
             <Card title="Clasificación" bodyClassName="p-4 sm:p-5 space-y-4">
+              <Field label="Tipo de ficha" required>
+                <div className="flex flex-wrap gap-2">
+                  {(['tranquilo', 'espumoso'] as WineSheetKind[]).map((kind) => (
+                    <Choice
+                      key={kind}
+                      active={sheetKind === kind}
+                      onClick={() => chooseSheet(kind)}
+                    >
+                      {SHEET_KIND_LABEL[kind]}
+                    </Choice>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-stone-500">
+                  Define si se usa la ficha de tranquilo o la de espumoso (con efervescencia).
+                </p>
+              </Field>
+
               <Field label="Categoría">
                 <div className="flex flex-wrap gap-2">
                   {categories.map((c) => (
@@ -158,7 +194,8 @@ export function RegistrarMuestras() {
                       active={!customCategory && category === c}
                       onClick={() => {
                         setCustomCategory(false)
-                        setCategory(category === c ? '' : c)
+                        setCategory(c)
+                        setSheetKind(sheetKindFromCategory(c))
                       }}
                     >
                       {c}
@@ -177,7 +214,10 @@ export function RegistrarMuestras() {
                 {customCategory && (
                   <input
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={(e) => {
+                      setCategory(e.target.value)
+                      setSheetKind(sheetKindFromCategory(e.target.value))
+                    }}
                     placeholder="Escribe la categoría"
                     className="field text-base mt-2"
                     autoFocus
@@ -313,7 +353,12 @@ export function RegistrarMuestras() {
                       {r.status === 'done' ? (
                         <ScoreValue total={r.total} className="text-lg" />
                       ) : (
-                        <StatusChip status={r.status} done={r.done} compact />
+                        <StatusChip
+                          status={r.status}
+                          done={r.done}
+                          totalCriteria={r.totalCriteria}
+                          compact
+                        />
                       )}
                       <button
                         type="button"

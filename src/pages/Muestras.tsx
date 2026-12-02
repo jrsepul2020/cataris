@@ -227,7 +227,12 @@ export function Muestras() {
                           {r.sample.winery || 'Bodega sin indicar'}
                         </p>
                       </div>
-                      <StatusChip status={r.status} done={r.done} compact />
+                      <StatusChip
+                        status={r.status}
+                        done={r.done}
+                        totalCriteria={r.totalCriteria}
+                        compact
+                      />
                       <ScoreValue total={r.total} className="w-8 text-right text-lg" />
                     </Link>
                     <DeleteButton name={wineName(r.sample)} onDelete={() => void deleteSample(r.sample.id)} />
@@ -281,7 +286,11 @@ export function Muestras() {
                           {r.sample.vintage || '—'}
                         </td>
                         <td className="px-3 py-3">
-                          <StatusChip status={r.status} done={r.done} />
+                          <StatusChip
+                            status={r.status}
+                            done={r.done}
+                            totalCriteria={r.totalCriteria}
+                          />
                         </td>
                         {settings.showMedal && (
                           <td className="hidden lg:table-cell px-3 py-3">

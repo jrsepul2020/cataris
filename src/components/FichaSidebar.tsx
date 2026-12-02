@@ -1,7 +1,13 @@
 import { RotateCcw } from 'lucide-react'
 import { SaveScoreButton } from './SaveScoreButton'
 import type { Medal, MedalThresholds, Sample, ScoreMap } from '../types'
-import { TOTAL_CRITERIA, calcCompleted, calcTotal, getMedal } from '../data/criteria'
+import {
+  calcCompleted,
+  calcTotal,
+  getMedal,
+  sheetKindFromCategory,
+  totalCriteriaForSheet,
+} from '../data/criteria'
 import { MedalBadge } from './MedalBadge'
 import { NotesPanel } from './NotesPanel'
 import { TOTAL_SCORE_COLOR } from '../data/tones'
@@ -40,11 +46,13 @@ export function FichaSidebar({
   /** Sin marco propio: pegado al grid dentro de un contenedor compartido */
   flush?: boolean
 }) {
+  const sheetKind = sheetKindFromCategory(sample.category)
+  const totalCriteria = totalCriteriaForSheet(sheetKind)
   const total = calcTotal(scores)
-  const done = calcCompleted(scores)
-  const complete = done === TOTAL_CRITERIA
+  const done = calcCompleted(scores, sheetKind)
+  const complete = done === totalCriteria
   const medal: Medal = getMedal(total, complete, thresholds)
-  const pct = Math.round((done / TOTAL_CRITERIA) * 100)
+  const pct = Math.round((done / totalCriteria) * 100)
 
   return (
     <aside
@@ -97,7 +105,7 @@ export function FichaSidebar({
           />
         </div>
         <p className="mt-1 text-xs font-semibold text-stone-500">
-          {done} de {TOTAL_CRITERIA} criterios
+          {done} de {totalCriteria} criterios
         </p>
       </div>
 
@@ -110,6 +118,7 @@ export function FichaSidebar({
           saved={saved}
           pending={pending}
           onSave={onSave}
+          totalCriteria={totalCriteria}
           className="flex-1 px-4 py-3.5 text-sm"
         />
         <button

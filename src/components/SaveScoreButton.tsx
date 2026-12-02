@@ -8,6 +8,7 @@ export function SaveScoreButton({
   pending,
   onSave,
   className = '',
+  totalCriteria = TOTAL_CRITERIA,
 }: {
   done: number
   saving: boolean
@@ -16,9 +17,10 @@ export function SaveScoreButton({
   pending: boolean
   onSave: () => void
   className?: string
+  totalCriteria?: number
 }) {
-  const complete = done === TOTAL_CRITERIA
-  const missing = TOTAL_CRITERIA - done
+  const complete = done === totalCriteria
+  const missing = totalCriteria - done
 
   let label: React.ReactNode
   if (!complete) label = `Faltan ${missing} ${missing === 1 ? 'criterio' : 'criterios'}`

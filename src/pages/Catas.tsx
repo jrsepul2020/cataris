@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronRight, StickyNote } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { TOTAL_CRITERIA } from '../data/criteria'
 import { Card, PageBody, PageHeader } from '../components/PageHeader'
 import { MedalChip, ScoreValue, StatusChip } from '../components/Chips'
 import {
@@ -128,7 +127,11 @@ export function Catas() {
                         {formatDateTime(r.tastedAt)}
                       </td>
                       <td className="px-3 py-3.5">
-                        <StatusChip status={r.status} done={r.done} />
+                        <StatusChip
+                          status={r.status}
+                          done={r.done}
+                          totalCriteria={r.totalCriteria}
+                        />
                       </td>
                       {settings.showMedal && (
                         <td className="px-3 py-3.5">
@@ -177,7 +180,7 @@ function CataCard({ row: r, showMedal }: { row: SampleRow; showMedal: boolean })
           {r.status === 'done' && showMedal ? (
             <MedalChip medal={r.medal} />
           ) : (
-            <StatusChip status={r.status} done={r.done} />
+            <StatusChip status={r.status} done={r.done} totalCriteria={r.totalCriteria} />
           )}
           <span className="text-[11px] text-stone-400">{formatDateTime(r.tastedAt)}</span>
         </div>
@@ -191,7 +194,7 @@ function CataCard({ row: r, showMedal }: { row: SampleRow; showMedal: boolean })
       <div className="shrink-0 text-right">
         <ScoreValue total={r.total} className="text-2xl leading-none" />
         <p className="mt-1 text-[10px] font-semibold text-stone-400 tabular-nums">
-          {r.done}/{TOTAL_CRITERIA}
+          {r.done}/{r.totalCriteria}
         </p>
       </div>
     </Link>

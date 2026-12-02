@@ -1,11 +1,15 @@
 import type { ThemeId } from '../data/themes'
 
+export type WineSheetKind = 'tranquilo' | 'espumoso'
+
 export type CriterionId =
   | 'limpidez'
   | 'color'
+  | 'efervescencia'
   | 'olfato_pureza'
   | 'intensidad_aromatica'
   | 'complejidad_aromatica'
+  | 'sabor_impresion'
   | 'sabor_pureza'
   | 'intensidad_sabores'
   | 'estructura'
