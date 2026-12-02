@@ -182,48 +182,55 @@ export function ProFichaCata() {
         </p>
       )}
 
-      <div className="hidden desk:flex flex-1 min-h-0 gap-2 p-2 overflow-hidden max-w-[1280px] mx-auto w-full">
-        <div className="basis-[66%] grow-0 shrink-0 min-w-0 min-h-0 flex items-stretch">
-          <ScoringGrid scores={criteria} onScore={setCriterion} />
-        </div>
-        <aside className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 rounded-xl bg-white border border-stone-200/80 p-3 overflow-hidden">
-          <div className="flex items-end justify-between">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Total</p>
-              <p className={`text-3xl font-black tabular-nums ${total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'}`}>
-                {total}
+      <div className="hidden desk:flex flex-1 min-h-0 p-2 overflow-hidden w-full">
+        <div className="flex flex-1 min-h-0 min-w-0 rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-sm">
+          <div className="flex-1 min-w-0 min-h-0">
+            <ScoringGrid flush scores={criteria} onScore={setCriterion} />
+          </div>
+          <aside className="w-[240px] xl:w-[280px] shrink-0 min-h-0 flex flex-col gap-3 border-l border-stone-200 bg-stone-50/80 p-4 overflow-hidden">
+            <div className="shrink-0 flex items-end justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                  Total
+                </p>
+                <p
+                  className={`font-black tabular-nums leading-none ${total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'}`}
+                  style={{ fontSize: 'clamp(2.25rem, 5vh, 3.25rem)' }}
+                >
+                  {total}
+                </p>
+              </div>
+              <p className={`text-sm font-extrabold ${medalTextClass(medal)}`}>
+                {done === TOTAL_CRITERIA ? medalLabel(medal) : `${done}/${TOTAL_CRITERIA}`}
               </p>
             </div>
-            <p className={`text-xs font-extrabold ${medalTextClass(medal)}`}>
-              {done === TOTAL_CRITERIA ? medalLabel(medal) : `${done}/${TOTAL_CRITERIA}`}
-            </p>
-          </div>
-          <div className="flex-1 min-h-0 flex flex-col">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-              Notas de cata
-            </label>
-            <textarea
-              value={notes}
-              onChange={(e) => {
-                if (!canEdit) return
-                setNotes(e.target.value)
-                setSaved(false)
-              }}
-              readOnly={!canEdit}
-              rows={5}
-              className="mt-1 flex-1 min-h-0 w-full resize-none rounded-lg border border-amber-200 bg-[#fffbf1] px-2.5 py-1.5 text-sm"
-              placeholder="Aromas, sabores, impresión…"
+            <div className="flex-1 min-h-0 flex flex-col">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                Notas de cata
+              </label>
+              <textarea
+                value={notes}
+                onChange={(e) => {
+                  if (!canEdit) return
+                  setNotes(e.target.value)
+                  setSaved(false)
+                }}
+                readOnly={!canEdit}
+                rows={6}
+                className="mt-1.5 flex-1 min-h-0 w-full resize-none rounded-xl border border-amber-200 bg-[#fffbf1] px-3 py-2 text-sm"
+                placeholder="Aromas, sabores, impresión…"
+              />
+            </div>
+            <SaveScoreButton
+              done={done}
+              saving={saving}
+              saved={saved}
+              pending={pending && canEdit}
+              onSave={() => void handleSave()}
+              className="w-full min-h-12 text-sm"
             />
-          </div>
-          <SaveScoreButton
-            done={done}
-            saving={saving}
-            saved={saved}
-            pending={pending && canEdit}
-            onSave={() => void handleSave()}
-            className="w-full min-h-11 text-xs"
-          />
-        </aside>
+          </aside>
+        </div>
       </div>
 
       <div className="desk:hidden flex-1 min-h-0 flex flex-col gap-1.5 p-1 overflow-hidden">

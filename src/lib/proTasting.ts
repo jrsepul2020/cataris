@@ -318,13 +318,26 @@ export const proApi = {
 
   closeTasting(auth: ProAdminAuth) {
     if (auth.kind === 'token') {
-      return rpc<{ tasting_id: string; status: string; closed_at: string }>(
+      return rpc<{ tasting_id: string; status: string; closed_at: string | null }>(
         'pro_close_tasting',
         { p_admin_token: auth.adminToken },
       )
     }
-    return rpc<{ tasting_id: string; status: string; closed_at: string }>(
+    return rpc<{ tasting_id: string; status: string; closed_at: string | null }>(
       'pro_close_tasting_by_pin',
+      { p_pin: auth.pin, p_tasting_id: auth.tastingId },
+    )
+  },
+
+  reopenTasting(auth: ProAdminAuth) {
+    if (auth.kind === 'token') {
+      return rpc<{ tasting_id: string; status: string; closed_at: string | null }>(
+        'pro_reopen_tasting',
+        { p_admin_token: auth.adminToken },
+      )
+    }
+    return rpc<{ tasting_id: string; status: string; closed_at: string | null }>(
+      'pro_reopen_tasting_by_pin',
       { p_pin: auth.pin, p_tasting_id: auth.tastingId },
     )
   },

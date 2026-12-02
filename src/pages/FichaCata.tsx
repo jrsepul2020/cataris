@@ -188,31 +188,35 @@ export function FichaCata() {
         </div>
       </header>
 
-      {/* —— Horizontal (tablet / escritorio): ficha · barra lateral —— */}
-      <div className="hidden desk:flex flex-1 min-h-0 gap-2 p-2 overflow-hidden max-w-[1280px] mx-auto w-full">
-        <div className="basis-[66%] grow-0 shrink-0 min-w-0 min-h-0 flex items-stretch">
-          <ScoringGrid
-            scores={criteria}
-            onScore={(id, value) => void setCriterion(sample.id, id, value)}
-          />
-        </div>
-        <div className="flex-1 min-w-0 min-h-0">
-          <FichaSidebar
-            sample={sample}
-            scores={criteria}
-            notes={notes}
-            thresholds={settings.medalThresholds}
-            showMedal={settings.showMedal}
-            showCode={settings.showCode}
-            index={index}
-            totalSamples={samples.length}
-            saving={saving}
-            saved={saved}
-            pending={pending}
-            onSave={() => void handleSave()}
-            onReset={handleReset}
-            onSaveNotes={(value) => setNotes(sample.id, value)}
-          />
+      {/* —— Horizontal (tablet / escritorio): ficha + lateral pegados —— */}
+      <div className="hidden desk:flex flex-1 min-h-0 p-2 overflow-hidden w-full">
+        <div className="flex flex-1 min-h-0 min-w-0 rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-sm">
+          <div className="flex-1 min-w-0 min-h-0">
+            <ScoringGrid
+              flush
+              scores={criteria}
+              onScore={(id, value) => void setCriterion(sample.id, id, value)}
+            />
+          </div>
+          <div className="w-[240px] xl:w-[280px] shrink-0 min-h-0">
+            <FichaSidebar
+              flush
+              sample={sample}
+              scores={criteria}
+              notes={notes}
+              thresholds={settings.medalThresholds}
+              showMedal={settings.showMedal}
+              showCode={settings.showCode}
+              index={index}
+              totalSamples={samples.length}
+              saving={saving}
+              saved={saved}
+              pending={pending}
+              onSave={() => void handleSave()}
+              onReset={handleReset}
+              onSaveNotes={(value) => setNotes(sample.id, value)}
+            />
+          </div>
         </div>
       </div>
 

@@ -8,6 +8,7 @@ import {
   Copy,
   Link2,
   Lock,
+  Unlock,
   Plus,
   RefreshCw,
   CheckCircle2,
@@ -397,6 +398,25 @@ export function ProAdminDashboard() {
     }
   }
 
+  async function reopenTasting() {
+    if (!auth) return
+    if (
+      !window.confirm(
+        '¿Reabrir la cata? Los catadores podrán volver a unirse y modificar puntuaciones.',
+      )
+    )
+      return
+    setBusy('reopen')
+    try {
+      await proApi.reopenTasting(auth)
+      await load()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
   async function regenerateAdminLink() {
     const pin = getOrgPin()
     const id = view?.tasting_id ?? tastingId
@@ -589,15 +609,25 @@ export function ProAdminDashboard() {
                   Generar enlace admin
                 </button>
               ) : null}
-              {view.status === 'open' && (
+              {view.status === 'open' ? (
                 <button
                   type="button"
                   onClick={() => void closeTasting()}
                   disabled={busy === 'close'}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
                 >
                   <Lock className="size-4" />
-                  Terminar / cerrar cata
+                  Cerrar cata
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void reopenTasting()}
+                  disabled={busy === 'reopen'}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
+                >
+                  <Unlock className="size-4" />
+                  Abrir cata
                 </button>
               )}
             </div>
@@ -623,7 +653,7 @@ export function ProAdminDashboard() {
                   done={view.status === 'closed'}
                   label={
                     view.status === 'closed'
-                      ? 'Cata cerrada'
+                      ? 'Cata cerrada (puedes reabrirla arriba)'
                       : 'Cerrar cata cuando terminen'
                   }
                 />
@@ -666,7 +696,7 @@ export function ProAdminDashboard() {
                     Descargar informe de cata
                   </Link>
                 )}
-                {view.status === 'open' && (
+                {view.status === 'open' ? (
                   <button
                     type="button"
                     onClick={() => void closeTasting()}
@@ -674,7 +704,17 @@ export function ProAdminDashboard() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
                   >
                     <Lock className="size-4" />
-                    Terminar / cerrar cata
+                    Cerrar cata
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void reopenTasting()}
+                    disabled={busy === 'reopen'}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
+                  >
+                    <Unlock className="size-4" />
+                    Abrir cata
                   </button>
                 )}
                 <Link
