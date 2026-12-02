@@ -36,9 +36,10 @@ export function ScoreSquare({
           style={
             wide
               ? {
-                  width: 'min(100%, 5.5rem)',
-                  height: '3.5rem',
-                  fontSize: '1.35rem',
+                  width: '100%',
+                  maxWidth: '4.75rem',
+                  height: '3.1rem',
+                  fontSize: '1.25rem',
                 }
               : {
                   width: 'min(100cqw, 130cqh)',

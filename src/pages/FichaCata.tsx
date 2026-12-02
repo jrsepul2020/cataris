@@ -198,8 +198,8 @@ export function FichaCata() {
       </header>
 
       {/* —— Horizontal (tablet / escritorio): ficha + lateral pegados —— */}
-      <div className="hidden desk:flex flex-1 min-h-0 p-2 overflow-hidden w-full">
-        <div className="flex flex-1 min-h-0 min-w-0 rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-sm">
+      <div className="hidden desk:flex flex-1 min-h-0 p-4 lg:p-6 overflow-hidden w-full">
+        <div className="mx-auto flex w-full max-w-[1280px] flex-1 min-h-0 min-w-0 rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-sm">
           <div className="flex-1 min-w-0 min-h-0">
             <ScoringGrid
               flush
@@ -208,7 +208,7 @@ export function FichaCata() {
               onScore={(id, value) => void setCriterion(sample.id, id, value)}
             />
           </div>
-          <div className="w-[240px] xl:w-[280px] shrink-0 min-h-0">
+          <div className="w-[220px] xl:w-[260px] shrink-0 min-h-0">
             <FichaSidebar
               flush
               sample={sample}

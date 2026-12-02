@@ -401,6 +401,29 @@ export const proApi = {
     )
   },
 
+  /** Recupera el enlace de grupo actual sin invalidarlo. */
+  getJoinLink(auth: ProAdminAuth) {
+    if (auth.kind === 'token') {
+      return rpc<{
+        tasting_id: string
+        name: string
+        has_join_link: boolean
+        join_token: string | null
+        recoverable: boolean
+      }>('pro_admin_get_join_link', { p_admin_token: auth.adminToken })
+    }
+    return rpc<{
+      tasting_id: string
+      name: string
+      has_join_link: boolean
+      join_token: string | null
+      recoverable: boolean
+    }>('pro_admin_get_join_link_by_pin', {
+      p_pin: auth.pin,
+      p_tasting_id: auth.tastingId,
+    })
+  },
+
   updateTastingWine(
     auth: ProAdminAuth,
     sampleId: string,

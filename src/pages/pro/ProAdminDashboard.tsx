@@ -67,7 +67,7 @@ import {
   type ProWine,
   type TasterMode,
 } from '../../lib/proTasting'
-import { isSupabaseConfigured } from '../../lib/supabase'
+import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { appVersionLine } from '../../lib/version'
 import { ProRuleta } from './ProRuleta'
 
@@ -193,6 +193,10 @@ export function ProAdminDashboard() {
     sheetKind: 'tranquilo' as WineSheetKind,
   })
   const [addingWine, setAddingWine] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null)
+  const [live, setLive] = useState(false)
+  const [joinRecoverable, setJoinRecoverable] = useState(true)
 
   /** Superadmin = acceso con PIN desde Catas privadas */
   const isSuperAdmin = !adminToken && !!tastingId
@@ -219,45 +223,68 @@ export function ProAdminDashboard() {
     [adminToken, tastingId],
   )
 
-  const load = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setError('Supabase no configurado')
-      setLoading(false)
-      return
-    }
-    if (!auth) {
-      setError(tastingId ? 'PIN_REQUIRED' : 'ADMIN_TOKEN_INVALID')
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError('')
-    try {
-      const data = await proApi.adminOpenWith(auth)
-      setView(data)
-      try {
-        const parsed = readAdminSession(data.tasting_id) as {
-          participants?: Array<{ id: string; access_token: string }>
-          admin_token?: string
-          results_token?: string
-          join_token?: string
-        }
-        const map: IssuedLinks = {}
-        for (const p of parsed.participants ?? []) map[p.id] = p.access_token
-        setLinks((prev) => ({ ...map, ...prev }))
-        if (parsed.admin_token) setShareAdminUrl(adminLink(parsed.admin_token))
-        if (parsed.results_token) setResultsUrl(resultsLink(parsed.results_token))
-        if (parsed.join_token) setJoinUrl(joinLink(parsed.join_token))
-      } catch {
-        /* ignore */
+  const load = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      const silent = opts?.silent === true
+      if (!isSupabaseConfigured) {
+        setError('Supabase no configurado')
+        setLoading(false)
+        return
       }
-    } catch (e) {
-      setView(null)
-      setError(e instanceof Error ? e.message : 'Error')
-    } finally {
-      setLoading(false)
-    }
-  }, [auth, tastingId])
+      if (!auth) {
+        setError(tastingId ? 'PIN_REQUIRED' : 'ADMIN_TOKEN_INVALID')
+        setLoading(false)
+        return
+      }
+      if (silent) setRefreshing(true)
+      else setLoading(true)
+      setError('')
+      try {
+        const data = await proApi.adminOpenWith(auth)
+        setView(data)
+        setLastUpdatedAt(Date.now())
+        try {
+          const parsed = readAdminSession(data.tasting_id) as {
+            participants?: Array<{ id: string; access_token: string }>
+            admin_token?: string
+            results_token?: string
+            join_token?: string
+          }
+          const map: IssuedLinks = {}
+          for (const p of parsed.participants ?? []) map[p.id] = p.access_token
+          setLinks((prev) => ({ ...map, ...prev }))
+          if (parsed.admin_token) setShareAdminUrl(adminLink(parsed.admin_token))
+          if (parsed.results_token) setResultsUrl(resultsLink(parsed.results_token))
+          if (parsed.join_token) setJoinUrl(joinLink(parsed.join_token))
+        } catch {
+          /* ignore */
+        }
+        // En carga completa: recuperar enlace de grupo sin regenerarlo
+        if (!silent) {
+          try {
+            const join = await proApi.getJoinLink(auth)
+            setJoinRecoverable(Boolean(join.recoverable))
+            if (join.join_token) {
+              const url = joinLink(join.join_token)
+              setJoinUrl(url)
+              persistSession(data.tasting_id, { join_token: join.join_token })
+            }
+          } catch {
+            /* RPC aún no desplegada o sin enlace */
+          }
+        }
+      } catch (e) {
+        if (!silent) {
+          setView(null)
+          setError(e instanceof Error ? e.message : 'Error')
+        }
+      } finally {
+        setLoading(false)
+        setRefreshing(false)
+      }
+    },
+    [auth, tastingId],
+  )
 
   useEffect(() => {
     if (!auth && tastingId && !getOrgPin()) {
@@ -266,6 +293,52 @@ export function ProAdminDashboard() {
     }
     void load()
   }, [load, auth, tastingId, navigate])
+
+  // Realtime: al cambiar scores/participantes/cata → refresco silencioso
+  useEffect(() => {
+    if (!auth || !view?.tasting_id || !supabase) {
+      setLive(false)
+      return
+    }
+    const topic = `pro_tasting:${view.tasting_id}`
+    let debounce: number | undefined
+    const schedule = () => {
+      window.clearTimeout(debounce)
+      debounce = window.setTimeout(() => {
+        if (document.visibilityState === 'visible') void load({ silent: true })
+      }, 400)
+    }
+    const channel = supabase
+      .channel(topic)
+      .on('broadcast', { event: 'tasting_changed' }, schedule)
+      .subscribe((status) => {
+        setLive(status === 'SUBSCRIBED')
+      })
+    return () => {
+      window.clearTimeout(debounce)
+      setLive(false)
+      void supabase.removeChannel(channel)
+    }
+  }, [auth, view?.tasting_id, load])
+
+  // Respaldo cada 60 s si Realtime no está vivo; al volver a la pestaña siempre refresca
+  useEffect(() => {
+    if (!auth) return
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return
+      if (live) return
+      void load({ silent: true })
+    }
+    const id = window.setInterval(tick, 60_000)
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void load({ silent: true })
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [auth, load, live])
 
   const wineCount = view?.wines.length ?? 0
 
@@ -542,13 +615,50 @@ export function ProAdminDashboard() {
     }
   }
 
+  async function recoverJoinLink() {
+    if (!auth || !view) return
+    setBusy('join')
+    try {
+      const res = await proApi.getJoinLink(auth)
+      setJoinRecoverable(Boolean(res.recoverable))
+      if (res.join_token) {
+        const url = joinLink(res.join_token)
+        setJoinUrl(url)
+        persistSession(view.tasting_id, { join_token: res.join_token })
+        await new Promise((r) => setTimeout(r, 50))
+        const copiedOk = await copy(url, 'join')
+        if (!copiedOk) {
+          window.alert('Enlace recuperado. Cópialo con el botón «Copiar enlace».')
+        }
+        return
+      }
+      if (res.has_join_link && !res.recoverable) {
+        window.alert(
+          'Este enlace se creó antes del cambio y no se puede recuperar. Solo si hace falta, genera uno nuevo (el antiguo dejará de valer).',
+        )
+        return
+      }
+      // No hay enlace: crear el primero (no invalida nada)
+      const created = await proApi.issueJoinLink(auth)
+      const url = joinLink(created.join_token)
+      setJoinUrl(url)
+      setJoinRecoverable(true)
+      persistSession(view.tasting_id, { join_token: created.join_token })
+      await load({ silent: true })
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
   async function createOrRegenerateJoin(force = false) {
     if (!auth || !view) return
     if (!force && (joinUrl || view.has_join_link)) return
     if (force && view.has_join_link) {
       if (
         !window.confirm(
-          '¿Generar un nuevo enlace de grupo? El enlace anterior (WhatsApp, QR guardados) dejará de funcionar.',
+          '¿INVALIDAR el enlace actual y crear otro?\n\n• Quien ya entró a la cata NO pierde su ficha.\n• Quien aún no haya entrado con el enlace/WhatsApp/QR antiguo ya NO podrá usarlo.\n\nSolo hazlo si el enlace se filtró o lo perdiste sin poder recuperarlo.',
         )
       )
         return
@@ -558,11 +668,11 @@ export function ProAdminDashboard() {
       const res = await proApi.issueJoinLink(auth)
       const url = joinLink(res.join_token)
       setJoinUrl(url)
+      setJoinRecoverable(true)
       persistSession(view.tasting_id, { join_token: res.join_token })
-      // Esperar a recuperar el foco tras el confirm
       await new Promise((r) => setTimeout(r, 50))
       const copiedOk = await copy(url, 'join')
-      await load()
+      await load({ silent: true })
       if (!copiedOk) {
         window.alert('Enlace generado. Cópialo con el botón «Copiar enlace».')
       }
@@ -797,14 +907,31 @@ export function ProAdminDashboard() {
                 </p>
                 <p className="mt-1 text-[11px] font-semibold text-white/70 tabular-nums">
                   {appVersionLine()}
+                  {lastUpdatedAt
+                    ? ` · datos ${new Date(lastUpdatedAt).toLocaleTimeString('es-ES', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })}`
+                    : ''}
+                  {live ? ' · en vivo' : ''}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void load({ silent: true })}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-brand hover:bg-white/90 disabled:opacity-50"
+              >
+                <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                Actualizar datos de cata
+              </button>
               {informeHref && (
                 <Link
                   to={informeHref}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-brand hover:bg-white/90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-extrabold hover:bg-white/25"
                 >
                   <Download className="size-3.5" />
                   Descargar informe de cata
@@ -861,7 +988,71 @@ export function ProAdminDashboard() {
 
         {!section && (
           <>
+            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {SECTIONS.map(({ id, title, desc, Icon }) => (
+                <Link
+                  key={id}
+                  to={sectionPath(id)}
+                  className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm hover:border-stone-300 transition"
+                >
+                  <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
+                    <Icon className="size-5" />
+                  </span>
+                  <h3 className="mt-3 font-black text-stone-900">{title}</h3>
+                  <p className="mt-1 text-sm text-stone-500">{desc}</p>
+                </Link>
+              ))}
+            </section>
+
             <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {informeHref && (
+                  <Link
+                    to={informeHref}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+                  >
+                    <Download className="size-4" />
+                    Descargar informe de cata
+                  </Link>
+                )}
+                {view.status === 'open' ? (
+                  <button
+                    type="button"
+                    onClick={() => void closeTasting()}
+                    disabled={busy === 'close'}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
+                  >
+                    <Lock className="size-4" />
+                    Cerrar cata
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void reopenTasting()}
+                    disabled={busy === 'reopen'}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
+                  >
+                    <Unlock className="size-4" />
+                    Abrir cata
+                  </button>
+                )}
+                <Link
+                  to={sectionPath('enlace')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-bold text-stone-700"
+                >
+                  <Smartphone className="size-4" />
+                  Enlace móvil
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void load({ silent: true })}
+                  disabled={refreshing}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-bold text-stone-700 disabled:opacity-50"
+                >
+                  <RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} />
+                  Actualizar datos de cata
+                </button>
+              </div>
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
                 Checklist de fin de cata
               </h2>
@@ -907,45 +1098,6 @@ export function ProAdminDashboard() {
                   </span>
                 </li>
               </ul>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {informeHref && (
-                  <Link
-                    to={informeHref}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
-                  >
-                    <Download className="size-4" />
-                    Descargar informe de cata
-                  </Link>
-                )}
-                {view.status === 'open' ? (
-                  <button
-                    type="button"
-                    onClick={() => void closeTasting()}
-                    disabled={busy === 'close'}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
-                  >
-                    <Lock className="size-4" />
-                    Cerrar cata
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void reopenTasting()}
-                    disabled={busy === 'reopen'}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
-                  >
-                    <Unlock className="size-4" />
-                    Abrir cata
-                  </button>
-                )}
-                <Link
-                  to={sectionPath('enlace')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-bold text-stone-700"
-                >
-                  <Smartphone className="size-4" />
-                  Enlace móvil
-                </Link>
-              </div>
 
               {informeHref && informeUrl && (
                 <div className="mt-2 rounded-2xl border border-brand/20 bg-[#f7efe8] p-4 sm:p-5">
@@ -1006,19 +1158,19 @@ export function ProAdminDashboard() {
                     Enlace de grupo
                   </h2>
                   <p className="mt-1 text-xs text-stone-500">
-                    Comparte el enlace o el QR. Si lo perdiste, genera uno nuevo (el anterior dejará de
-                    valer).
+                    Comparte el enlace o el QR. Puedes recuperarlo en cualquier dispositivo sin
+                    invalidarlo. Regenerar solo si hace falta (invalida el anterior).
                   </p>
                 </div>
                 {!joinUrl && (
                   <button
                     type="button"
                     disabled={busy === 'join'}
-                    onClick={() => void createOrRegenerateJoin(view.has_join_link)}
+                    onClick={() => void recoverJoinLink()}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                   >
                     <Link2 className="size-3.5" />
-                    {view.has_join_link ? 'Generar nuevo enlace' : 'Crear enlace de grupo'}
+                    {view.has_join_link ? 'Mostrar enlace + QR' : 'Crear enlace de grupo'}
                   </button>
                 )}
               </div>
@@ -1054,20 +1206,30 @@ export function ProAdminDashboard() {
                         type="button"
                         disabled={busy === 'join'}
                         onClick={() => void createOrRegenerateJoin(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-xs font-bold text-stone-500 disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-900 disabled:opacity-40"
                       >
                         <RefreshCw className="size-3.5" />
-                        Regenerar
+                        Invalidar y crear otro
                       </button>
                     </div>
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-stone-500">
-                  {view.has_join_link
-                    ? 'El enlace se creó en otro dispositivo y aquí no está guardado. Pulsa «Generar nuevo enlace» para obtener uno usable (con QR).'
-                    : 'Aún no hay enlace de grupo. Créalo y compártelo por WhatsApp o con el QR.'}
-                </p>
+                <div className="space-y-2 text-sm text-stone-500">
+                  <p>
+                    {view.has_join_link
+                      ? joinRecoverable
+                        ? 'El enlace existe en el servidor. Pulsa «Mostrar enlace + QR» para verlo aquí sin cambiarlo.'
+                        : 'Hay un enlace antiguo (antes del cambio) que no se puede recuperar. Si alguien aún lo usa, no lo regeneres.'
+                      : 'Aún no hay enlace de grupo. Créalo y compártelo por WhatsApp o con el QR.'}
+                  </p>
+                  {view.has_join_link && !joinRecoverable && (
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                      Regenerar invalida el WhatsApp/QR antiguos. Quien ya entró a catar no pierde su
+                      ficha; quien aún no haya entrado necesitará el enlace nuevo.
+                    </p>
+                  )}
+                </div>
               )}
             </section>
 
@@ -1110,22 +1272,6 @@ export function ProAdminDashboard() {
                 <Pencil className="size-4" />
                 Editar vinos
               </Link>
-            </section>
-
-            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {SECTIONS.map(({ id, title, desc, Icon }) => (
-                <Link
-                  key={id}
-                  to={sectionPath(id)}
-                  className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm hover:border-stone-300 transition"
-                >
-                  <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
-                    <Icon className="size-5" />
-                  </span>
-                  <h3 className="mt-3 font-black text-stone-900">{title}</h3>
-                  <p className="mt-1 text-sm text-stone-500">{desc}</p>
-                </Link>
-              ))}
             </section>
           </>
         )}
@@ -1584,10 +1730,10 @@ export function ProAdminDashboard() {
                     type="button"
                     disabled={busy === 'join'}
                     onClick={() => void createOrRegenerateJoin(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-4 py-2.5 text-xs font-bold text-stone-500 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 disabled:opacity-40"
                   >
                     <RefreshCw className="size-3.5" />
-                    Regenerar enlace y QR
+                    Invalidar y crear otro
                   </button>
                 </div>
               </div>
@@ -1595,23 +1741,40 @@ export function ProAdminDashboard() {
               <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-5 py-8 text-center space-y-4">
                 <p className="text-lg font-black text-stone-900">
                   {view.has_join_link
-                    ? 'El enlace no está en este dispositivo'
+                    ? 'Enlace disponible en el servidor'
                     : 'Aún no hay enlace de grupo'}
                 </p>
                 <p className="text-sm text-stone-600 max-w-md mx-auto">
                   {view.has_join_link
-                    ? 'Genera un nuevo enlace aquí. Incluye QR para escanear con el móvil. El enlace anterior dejará de funcionar.'
+                    ? joinRecoverable
+                      ? 'Pulsa para mostrar el mismo enlace y QR en este móvil, sin invalidar el que ya compartiste.'
+                      : 'Este enlace es antiguo y no se puede recuperar. Solo regenera si de verdad lo necesitas.'
                     : 'Crea el enlace de grupo para compartirlo o mostrar el QR.'}
                 </p>
                 <button
                   type="button"
                   disabled={busy === 'join'}
-                  onClick={() => void createOrRegenerateJoin(view.has_join_link)}
+                  onClick={() => void recoverJoinLink()}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-40"
                 >
                   <Link2 className="size-4" />
-                  {view.has_join_link ? 'Generar nuevo enlace + QR' : 'Crear enlace + QR'}
+                  {view.has_join_link
+                    ? joinRecoverable
+                      ? 'Mostrar enlace + QR'
+                      : 'Intentar recuperar'
+                    : 'Crear enlace + QR'}
                 </button>
+                {view.has_join_link && (
+                  <button
+                    type="button"
+                    disabled={busy === 'join'}
+                    onClick={() => void createOrRegenerateJoin(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 disabled:opacity-40"
+                  >
+                    <RefreshCw className="size-3.5" />
+                    Invalidar y crear otro (riesgo)
+                  </button>
+                )}
               </div>
             )}
 

@@ -189,8 +189,8 @@ export function ProFichaCata() {
         </p>
       )}
 
-      <div className="hidden desk:flex flex-1 min-h-0 p-2 overflow-hidden w-full">
-        <div className="flex flex-1 min-h-0 min-w-0 rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-sm">
+      <div className="hidden desk:flex flex-1 min-h-0 p-4 lg:p-6 overflow-hidden w-full">
+        <div className="mx-auto flex w-full max-w-[1280px] flex-1 min-h-0 min-w-0 rounded-2xl border border-stone-200/80 bg-white overflow-hidden shadow-sm">
           <div className="flex-1 min-w-0 min-h-0">
             <ScoringGrid
               flush
@@ -199,7 +199,7 @@ export function ProFichaCata() {
               onScore={setCriterion}
             />
           </div>
-          <aside className="w-[240px] xl:w-[280px] shrink-0 min-h-0 flex flex-col gap-3 border-l border-stone-200 bg-stone-50/80 p-4 overflow-hidden">
+          <aside className="w-[220px] xl:w-[260px] shrink-0 min-h-0 flex flex-col gap-3 border-l border-stone-200 bg-stone-50/80 p-4 overflow-hidden">
             <div className="shrink-0 flex items-end justify-between gap-2">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
