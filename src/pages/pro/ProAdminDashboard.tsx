@@ -61,6 +61,7 @@ import {
   adminInformePath,
   adminLink,
   adminPath,
+  formatTastingDate,
   gestionPath,
   joinLink,
   participantLink,
@@ -68,6 +69,7 @@ import {
   proApi,
   resultsLink,
   tastingKindLabel,
+  todayIsoDate,
   wineLabel,
   type ProAdminAuth,
   type ProAdminSection,
@@ -206,6 +208,9 @@ export function ProAdminDashboard() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null)
   const [live, setLive] = useState(false)
   const [joinRecoverable, setJoinRecoverable] = useState(true)
+  const [editingMeta, setEditingMeta] = useState(false)
+  const [metaDate, setMetaDate] = useState('')
+  const [metaNotes, setMetaNotes] = useState('')
 
   /** Superadmin = acceso con PIN desde Catas privadas */
   const isSuperAdmin = !adminToken && !!tastingId
@@ -650,6 +655,45 @@ export function ProAdminDashboard() {
     }
   }
 
+  function startEditMeta() {
+    if (!view) return
+    setMetaDate(view.tasting_date?.slice(0, 10) || todayIsoDate())
+    setMetaNotes(view.notes ?? '')
+    setEditingMeta(true)
+  }
+
+  async function saveMeta() {
+    if (!auth || !view) return
+    if (!metaDate) {
+      window.alert('Indica la fecha de la cata.')
+      return
+    }
+    setBusy('meta')
+    try {
+      const notes = metaNotes.trim()
+      const res = await proApi.updateTasting(auth, {
+        name: view.name,
+        tastingKind: view.tasting_kind ?? 'mixed',
+        tastingDate: metaDate,
+        notes,
+      })
+      setView((prev) =>
+        prev
+          ? {
+              ...prev,
+              tasting_date: res.tasting_date ?? metaDate,
+              notes: res.notes ?? notes,
+            }
+          : prev,
+      )
+      setEditingMeta(false)
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Error')
+    } finally {
+      setBusy('')
+    }
+  }
+
   async function regenerateAdminLink() {
     const pin = getOrgPin()
     const id = view?.tasting_id ?? tastingId
@@ -987,6 +1031,9 @@ export function ProAdminDashboard() {
                 <p className="mt-1.5 text-sm text-brand-muted/90">
                   {view.status === 'open' ? 'Abierta' : 'Cerrada'}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
+                  {view.tasting_date
+                    ? ` · ${formatTastingDate(view.tasting_date)}`
+                    : ''}
                   {live ? ' · en vivo' : ''}
                 </p>
               </div>
@@ -1024,6 +1071,9 @@ export function ProAdminDashboard() {
                 <p className="mt-1.5 text-sm text-brand-muted/90">
                   {view.status === 'open' ? 'Abierta' : 'Cerrada'}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
+                  {view.tasting_date
+                    ? ` · ${formatTastingDate(view.tasting_date)}`
+                    : ''}
                   {live ? ' · en vivo' : ''}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold text-white/65 tabular-nums">
@@ -1089,6 +1139,83 @@ export function ProAdminDashboard() {
 
         {!section && (
           <>
+            <section className="rounded-2xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                  Fecha y notas
+                </h2>
+                {!editingMeta && (
+                  <button
+                    type="button"
+                    onClick={startEditMeta}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700"
+                  >
+                    <Pencil className="size-3.5" />
+                    Editar
+                  </button>
+                )}
+              </div>
+              {editingMeta ? (
+                <div className="space-y-3">
+                  <label className="block space-y-1.5 max-w-[12rem]">
+                    <span className="label">Fecha de la cata</span>
+                    <input
+                      type="date"
+                      className="field"
+                      value={metaDate}
+                      onChange={(e) => setMetaDate(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="label">Notas / comentarios</span>
+                    <textarea
+                      className="field min-h-[5rem] resize-y"
+                      value={metaNotes}
+                      onChange={(e) => setMetaNotes(e.target.value.slice(0, 4000))}
+                      placeholder="Lugar, contexto, objetivos, observaciones…"
+                      maxLength={4000}
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busy === 'meta'}
+                      onClick={() => void saveMeta()}
+                      className="min-h-10 rounded-xl bg-[#8e2440] px-4 text-sm font-extrabold text-white disabled:opacity-40"
+                    >
+                      {busy === 'meta' ? 'Guardando…' : 'Guardar'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy === 'meta'}
+                      onClick={() => setEditingMeta(false)}
+                      className="min-h-10 rounded-xl border border-stone-200 px-4 text-sm font-bold text-stone-600 disabled:opacity-40"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-base font-bold text-stone-900">
+                    {view.tasting_date
+                      ? formatTastingDate(view.tasting_date)
+                      : 'Sin fecha'}
+                  </p>
+                  {view.notes?.trim() ? (
+                    <p className="text-sm text-stone-600 whitespace-pre-wrap">
+                      {view.notes.trim()}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-stone-400">
+                      Sin notas. Añade comentarios del organizador.
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
               <ProKpi
                 to={sectionPath('vinos')}

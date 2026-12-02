@@ -10,6 +10,7 @@ import {
   participantLink,
   proApi,
   PRO_MAX_WINES,
+  todayIsoDate,
   type TastingKind,
 } from '../../lib/proTasting'
 import { wineName } from '../../lib/useSampleRows'
@@ -47,6 +48,8 @@ export function ProAdminCreate() {
   const { samples, addSample } = useApp()
   const navigate = useNavigate()
   const [name, setName] = useState('Concurso Privado CATARIS')
+  const [tastingDate, setTastingDate] = useState(() => todayIsoDate())
+  const [notes, setNotes] = useState('')
   const [pin, setPin] = useState(() => getOrgPin() ?? '')
   const [kind, setKind] = useState<TastingKind>('pro')
   const [openJoin, setOpenJoin] = useState(true)
@@ -151,6 +154,8 @@ export function ProAdminCreate() {
           : names.map((n) => n.trim()),
         tastingKind: kind,
         openJoin,
+        tastingDate: tastingDate || todayIsoDate(),
+        notes: notes.trim() || null,
       })
       setOrgPin(pin)
       const session = JSON.stringify({
@@ -226,18 +231,40 @@ export function ProAdminCreate() {
             <span className="label">Nombre</span>
             <input className="field" value={name} onChange={(e) => setName(e.target.value)} required />
           </label>
-          <label className="block space-y-1.5 max-w-[10rem]">
-            <span className="label">PIN (4 dígitos)</span>
-            <input
-              className="field text-center text-xl font-black tracking-[0.35em] tabular-nums"
-              inputMode="numeric"
-              pattern="\d{4}"
-              maxLength={4}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              placeholder="••••"
-              required
-              autoComplete="off"
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1.5">
+              <span className="label">Fecha de la cata</span>
+              <input
+                type="date"
+                className="field"
+                value={tastingDate}
+                onChange={(e) => setTastingDate(e.target.value)}
+                required
+              />
+            </label>
+            <label className="block space-y-1.5 max-w-[10rem]">
+              <span className="label">PIN (4 dígitos)</span>
+              <input
+                className="field text-center text-xl font-black tracking-[0.35em] tabular-nums"
+                inputMode="numeric"
+                pattern="\d{4}"
+                maxLength={4}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="••••"
+                required
+                autoComplete="off"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1.5">
+            <span className="label">Notas / comentarios</span>
+            <textarea
+              className="field min-h-[5.5rem] resize-y"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value.slice(0, 4000))}
+              placeholder="Lugar, contexto, objetivos, observaciones…"
+              maxLength={4000}
             />
           </label>
         </section>

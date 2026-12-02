@@ -5,9 +5,11 @@ import { BrandMark } from '../../components/BrandMark'
 import { DataRetentionNotice } from '../../components/DataRetentionNotice'
 import { getOrgPin, setOrgPin } from '../../lib/orgPin'
 import {
+  formatTastingDate,
   gestionPath,
   proApi,
   tastingKindLabel,
+  todayIsoDate,
   type ProTastingListItem,
   type TastingKind,
 } from '../../lib/proTasting'
@@ -30,6 +32,8 @@ export function ProTastingList() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editKind, setEditKind] = useState<TastingKind>('mixed')
+  const [editDate, setEditDate] = useState(() => todayIsoDate())
+  const [editNotes, setEditNotes] = useState('')
 
   const load = useCallback(async (orgPin: string) => {
     if (!isSupabaseConfigured) {
@@ -76,12 +80,16 @@ export function ProTastingList() {
     setEditingId(t.tasting_id)
     setEditName(t.name)
     setEditKind(t.tasting_kind ?? 'mixed')
+    setEditDate(t.tasting_date?.slice(0, 10) || todayIsoDate())
+    setEditNotes(t.notes ?? '')
   }
 
   function cancelEdit() {
     setEditingId(null)
     setEditName('')
     setEditKind('mixed')
+    setEditDate(todayIsoDate())
+    setEditNotes('')
   }
 
   async function saveEdit(tastingId: string) {
@@ -91,17 +99,33 @@ export function ProTastingList() {
       setError('El nombre debe tener al menos 3 caracteres.')
       return
     }
+    if (!editDate) {
+      setError('Indica la fecha de la cata.')
+      return
+    }
     setBusyId(tastingId)
     setError('')
     try {
+      const notes = editNotes.trim()
       await proApi.updateTasting(
         { kind: 'pin', pin: orgPin, tastingId },
-        { name, tastingKind: editKind },
+        {
+          name,
+          tastingKind: editKind,
+          tastingDate: editDate,
+          notes,
+        },
       )
       setItems((prev) =>
         prev.map((item) =>
           item.tasting_id === tastingId
-            ? { ...item, name, tasting_kind: editKind }
+            ? {
+                ...item,
+                name,
+                tasting_kind: editKind,
+                tasting_date: editDate,
+                notes,
+              }
             : item,
         ),
       )
@@ -340,6 +364,16 @@ export function ProTastingList() {
                               autoFocus
                             />
                           </label>
+                          <label className="block space-y-1.5 max-w-[12rem]">
+                            <span className="label">Fecha de la cata</span>
+                            <input
+                              type="date"
+                              className="field"
+                              value={editDate}
+                              onChange={(e) => setEditDate(e.target.value)}
+                              required
+                            />
+                          </label>
                           <fieldset className="space-y-1.5">
                             <legend className="label">Tipo</legend>
                             <div className="flex flex-wrap gap-2">
@@ -362,6 +396,16 @@ export function ProTastingList() {
                               })}
                             </div>
                           </fieldset>
+                          <label className="block space-y-1.5">
+                            <span className="label">Notas / comentarios</span>
+                            <textarea
+                              className="field min-h-[4.5rem] resize-y"
+                              value={editNotes}
+                              onChange={(e) => setEditNotes(e.target.value.slice(0, 4000))}
+                              placeholder="Lugar, contexto, observaciones…"
+                              maxLength={4000}
+                            />
+                          </label>
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="submit"
@@ -400,10 +444,17 @@ export function ProTastingList() {
                             </span>
                           </div>
                           <p className="text-xs text-stone-500">
-                            {new Date(t.created_at).toLocaleString('es-ES')}
+                            {t.tasting_date
+                              ? formatTastingDate(t.tasting_date)
+                              : new Date(t.created_at).toLocaleDateString('es-ES')}
                             {t.closed_at &&
-                              ` · cerrada ${new Date(t.closed_at).toLocaleString('es-ES')}`}
+                              ` · cerrada ${new Date(t.closed_at).toLocaleDateString('es-ES')}`}
                           </p>
+                          {t.notes?.trim() ? (
+                            <p className="text-sm text-stone-600 whitespace-pre-wrap line-clamp-3">
+                              {t.notes.trim()}
+                            </p>
+                          ) : null}
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-stone-600">
                             <span>{t.wine_count} vinos</span>
                             <span>{t.participant_count} catadores</span>

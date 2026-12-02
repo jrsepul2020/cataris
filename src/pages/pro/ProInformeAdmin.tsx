@@ -13,6 +13,7 @@ import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection, printReport } from '../../lib/printReport'
 import {
   adminPath,
+  formatTastingDate,
   gestionPath,
   proApi,
   tastingKindLabel,
@@ -225,15 +226,34 @@ export function ProInformeAdmin() {
             Informe de cata · CATARIS PRO
           </p>
           <h1 className="text-3xl sm:text-5xl font-black leading-tight">{view.name}</h1>
+          <p className="text-base font-bold text-stone-700">
+            {view.tasting_date
+              ? formatTastingDate(view.tasting_date)
+              : new Date(view.created_at).toLocaleDateString('es-ES', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+          </p>
           <p className="text-sm text-stone-500">
             {tastingKindLabel(view.tasting_kind)} ·{' '}
-            {view.status === 'open' ? 'Abierta' : 'Cerrada'} ·{' '}
-            {new Date(view.created_at).toLocaleString('es-ES')}
+            {view.status === 'open' ? 'Abierta' : 'Cerrada'}
             {view.closed_at
-              ? ` · cerrada ${new Date(view.closed_at).toLocaleString('es-ES')}`
+              ? ` · cerrada ${new Date(view.closed_at).toLocaleDateString('es-ES')}`
               : ''}
           </p>
         </header>
+
+        {view.notes?.trim() ? (
+          <section className="rounded-xl border border-stone-100 bg-stone-50/80 px-4 py-4 text-left">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-400 mb-2">
+              Notas de la cata
+            </h2>
+            <p className="text-sm sm:text-base text-stone-700 whitespace-pre-wrap">
+              {view.notes.trim()}
+            </p>
+          </section>
+        ) : null}
 
         <CatarisPromoBlock />
 

@@ -62,6 +62,10 @@ export interface ProAdminView {
   closed_at: string | null
   created_at: string
   tasting_kind?: TastingKind
+  /** Fecha del evento (YYYY-MM-DD) */
+  tasting_date?: string | null
+  /** Notas / comentarios del organizador */
+  notes?: string | null
   has_join_link?: boolean
   wines: ProWine[]
   participants: ProParticipantAdmin[]
@@ -73,6 +77,8 @@ export interface ProCreateResult {
   name: string
   status: string
   tasting_kind: TastingKind
+  tasting_date?: string | null
+  notes?: string | null
   admin_token: string
   join_token: string | null
   open_join: boolean
@@ -109,6 +115,8 @@ export interface ProTastingListItem {
   name: string
   status: 'open' | 'closed'
   tasting_kind?: TastingKind
+  tasting_date?: string | null
+  notes?: string | null
   created_at: string
   closed_at: string | null
   wine_count: number
@@ -177,6 +185,8 @@ export const proApi = {
     participantNames?: string[]
     tastingKind?: TastingKind
     openJoin?: boolean
+    tastingDate?: string | null
+    notes?: string | null
   }) {
     return rpc<ProCreateResult>('pro_create_tasting', {
       p_pin: input.pin,
@@ -185,6 +195,8 @@ export const proApi = {
       p_participant_names: input.participantNames ?? [],
       p_tasting_kind: input.tastingKind ?? 'mixed',
       p_open_join: input.openJoin ?? true,
+      p_tasting_date: input.tastingDate ?? null,
+      p_notes: input.notes ?? null,
     })
   },
 
@@ -358,30 +370,43 @@ export const proApi = {
 
   updateTasting(
     auth: ProAdminAuth,
-    data: { name: string; tastingKind?: TastingKind | null },
+    data: {
+      name: string
+      tastingKind?: TastingKind | null
+      tastingDate?: string | null
+      notes?: string | null
+    },
   ) {
     if (auth.kind === 'token') {
       return rpc<{
         tasting_id: string
         name: string
         tasting_kind: TastingKind
+        tasting_date: string | null
+        notes: string
         status: string
       }>('pro_admin_update_tasting', {
         p_admin_token: auth.adminToken,
         p_name: data.name,
         p_tasting_kind: data.tastingKind ?? null,
+        p_tasting_date: data.tastingDate ?? null,
+        p_notes: data.notes ?? null,
       })
     }
     return rpc<{
       tasting_id: string
       name: string
       tasting_kind: TastingKind
+      tasting_date: string | null
+      notes: string
       status: string
     }>('pro_admin_update_tasting_by_pin', {
       p_pin: auth.pin,
       p_tasting_id: auth.tastingId,
       p_name: data.name,
       p_tasting_kind: data.tastingKind ?? null,
+      p_tasting_date: data.tastingDate ?? null,
+      p_notes: data.notes ?? null,
     })
   },
 
@@ -658,6 +683,30 @@ export function tastingKindLabel(kind: TastingKind | null | undefined): string {
   if (kind === 'pro') return 'Profesional'
   if (kind === 'party') return 'Party'
   return 'Mixta'
+}
+
+/** Fecha ISO YYYY-MM-DD del día local actual. */
+export function todayIsoDate(): string {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** Formatea tasting_date (YYYY-MM-DD) sin desfase de zona horaria. */
+export function formatTastingDate(date: string | null | undefined): string {
+  if (!date) return ''
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
+  const d = m
+    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    : new Date(date)
+  if (Number.isNaN(d.getTime())) return date
+  return d.toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 }
 
 export type ProAdminSection =
