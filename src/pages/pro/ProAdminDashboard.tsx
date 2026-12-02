@@ -955,48 +955,77 @@ export function ProAdminDashboard() {
     <div className="min-h-full min-w-0 max-w-full overflow-x-hidden bg-[#f4f3ef]">
       <header className="relative overflow-hidden bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
         <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/[0.04]" />
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-16 sm:pt-8 sm:pb-20">
-          <div className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-            <div className="flex items-start gap-3 sm:gap-5 min-w-0 w-full sm:flex-1">
-              {section ? (
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-5 pb-14 sm:pt-8 sm:pb-20 space-y-4">
+          {section ? (
+            <>
+              <div className="flex items-center gap-3 min-w-0">
                 <Link
                   to={basePath}
-                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0 mt-1"
+                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0"
                   aria-label="Volver al dashboard"
                 >
                   <ArrowLeft className="size-5" />
                 </Link>
-              ) : isSuperAdmin ? (
-                <Link
-                  to="/pro"
-                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0 mt-1"
-                  aria-label="Volver a Catas privadas"
-                >
-                  <ArrowLeft className="size-5" />
-                </Link>
-              ) : null}
-              <BrandMark
-                size="lg"
-                alt="CATARIS PRO"
-                className="size-20 sm:size-24 shadow-xl ring-2 ring-white/30 shrink-0"
-              />
-              <div className="min-w-0 flex-1 pt-0.5">
-                <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-none text-white">
-                  {CATARIS_PROMO.product}
+                <BrandMark
+                  alt="CATARIS PRO"
+                  className="size-12 sm:size-14 shadow-lg ring-2 ring-white/25 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg sm:text-xl font-black tracking-tight leading-none truncate">
+                    {CATARIS_PROMO.product}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-brand-accent truncate">
+                    {view.name}
+                  </p>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight break-words">
+                  {sectionMeta?.title ?? 'Sección'}
                 </h1>
-                <p className="mt-1.5 text-sm sm:text-base font-semibold text-brand-accent">
-                  {CATARIS_PROMO.tagline}
-                </p>
-                <p className="mt-3 text-base sm:text-xl font-extrabold leading-snug break-words text-balance text-white/95">
-                  {view.name}
-                </p>
-                <p className="mt-1 text-sm text-brand-muted/90 break-words">
-                  {sectionMeta ? `${sectionMeta.title} · ` : ''}
+                <p className="mt-1 text-sm text-brand-muted/90">
                   {view.status === 'open' ? 'Abierta' : 'Cerrada'}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
                   {live ? ' · en vivo' : ''}
                 </p>
-                <p className="mt-1 text-[11px] font-semibold text-white/65 tabular-nums break-all">
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+                {isSuperAdmin ? (
+                  <Link
+                    to="/pro"
+                    className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0"
+                    aria-label="Volver a Catas privadas"
+                  >
+                    <ArrowLeft className="size-5" />
+                  </Link>
+                ) : null}
+                <BrandMark
+                  size="lg"
+                  alt="CATARIS PRO"
+                  className="size-16 sm:size-24 shadow-xl ring-2 ring-white/30 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-none">
+                    {CATARIS_PROMO.product}
+                  </h1>
+                  <p className="mt-1.5 text-sm sm:text-base font-semibold text-brand-accent leading-snug">
+                    {CATARIS_PROMO.tagline}
+                  </p>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <p className="text-lg sm:text-2xl font-extrabold leading-snug break-words text-balance">
+                  {view.name}
+                </p>
+                <p className="mt-1 text-sm text-brand-muted/90">
+                  {view.status === 'open' ? 'Abierta' : 'Cerrada'}
+                  {` · ${tastingKindLabel(view.tasting_kind)}`}
+                  {live ? ' · en vivo' : ''}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-white/65 tabular-nums">
                   {appVersionLine()}
                   {lastUpdatedAt
                     ? ` · ${new Date(lastUpdatedAt).toLocaleTimeString('es-ES', {
@@ -1007,48 +1036,49 @@ export function ProAdminDashboard() {
                     : ''}
                 </p>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              {!section && (
-                <Link
-                  to={sectionPath('enlace')}
-                  className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand shadow-lg shadow-black/15 hover:bg-brand-soft transition"
-                >
-                  <Smartphone className="size-4" />
-                  Enlace móvil
-                </Link>
-              )}
+            </>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!section && (
+              <Link
+                to={sectionPath('enlace')}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand shadow-lg shadow-black/15 hover:bg-brand-soft transition"
+              >
+                <Smartphone className="size-4" />
+                Enlace móvil
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => void load({ silent: true })}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2.5 text-xs font-bold hover:bg-white/25 disabled:opacity-50"
+            >
+              <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              Actualizar
+            </button>
+            {view.status === 'open' ? (
               <button
                 type="button"
-                onClick={() => void load({ silent: true })}
-                disabled={refreshing}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2.5 text-xs font-bold hover:bg-white/25 disabled:opacity-50"
+                onClick={() => void closeTasting()}
+                disabled={busy === 'close'}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
               >
-                <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                Actualizar
+                <Lock className="size-4" />
+                Cerrar
               </button>
-              {view.status === 'open' ? (
-                <button
-                  type="button"
-                  onClick={() => void closeTasting()}
-                  disabled={busy === 'close'}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
-                >
-                  <Lock className="size-4" />
-                  Cerrar
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void reopenTasting()}
-                  disabled={busy === 'reopen'}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
-                >
-                  <Unlock className="size-4" />
-                  Abrir
-                </button>
-              )}
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void reopenTasting()}
+                disabled={busy === 'reopen'}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
+              >
+                <Unlock className="size-4" />
+                Abrir
+              </button>
+            )}
           </div>
         </div>
       </header>
