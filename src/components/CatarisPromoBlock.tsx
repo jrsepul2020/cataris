@@ -36,8 +36,8 @@ export function CatarisPromoBlock({ compact = false }: { compact?: boolean }) {
         ))}
       </ul>
 
-      <div className="mt-4 grid gap-2 text-sm font-semibold text-stone-800">
-        <p>
+      <p className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm font-semibold text-stone-800">
+        <span>
           Web:{' '}
           <a
             href={CATARIS_PROMO.web}
@@ -47,15 +47,24 @@ export function CatarisPromoBlock({ compact = false }: { compact?: boolean }) {
           >
             {CATARIS_PROMO.web.replace(/^https?:\/\//, '')}
           </a>
-        </p>
-        <p>
+        </span>
+        <span className="hidden sm:inline text-stone-300" aria-hidden>
+          ·
+        </span>
+        <span>
           Email:{' '}
-          <a href={`mailto:${CATARIS_PROMO.email}`} className="font-extrabold text-brand underline underline-offset-2">
+          <a
+            href={`mailto:${CATARIS_PROMO.email}`}
+            className="font-extrabold text-brand underline underline-offset-2"
+          >
             {CATARIS_PROMO.email}
           </a>
-        </p>
-        <p>
-          Teléfono / WhatsApp:{' '}
+        </span>
+        <span className="hidden sm:inline text-stone-300" aria-hidden>
+          ·
+        </span>
+        <span>
+          WhatsApp:{' '}
           <a
             href={CATARIS_PROMO.whatsapp}
             target="_blank"
@@ -64,8 +73,8 @@ export function CatarisPromoBlock({ compact = false }: { compact?: boolean }) {
           >
             {CATARIS_PROMO.phoneDisplay}
           </a>
-        </p>
-      </div>
+        </span>
+      </p>
     </aside>
   )
 }

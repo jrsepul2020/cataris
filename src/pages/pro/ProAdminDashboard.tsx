@@ -16,7 +16,6 @@ import {
   Download,
   Maximize2,
   QrCode as QrCodeIcon,
-  Tags,
   Trophy,
   Users,
   ChartColumn,
@@ -24,7 +23,6 @@ import {
 } from 'lucide-react'
 import {
   AMATEUR_TAGS,
-  tagLabel,
   type AmateurTagId,
 } from '../../data/amateurCriteria'
 import { BrandMark } from '../../components/BrandMark'
@@ -50,6 +48,7 @@ import {
   type TasterMode,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
+import { appVersionLine } from '../../lib/version'
 import { ProRuleta } from './ProRuleta'
 
 type IssuedLinks = Record<string, string>
@@ -77,12 +76,6 @@ const SECTIONS: Array<{
     title: 'Comparativa aficionados',
     desc: 'Cata guiada · máximo 35',
     Icon: Wine,
-  },
-  {
-    id: 'etiquetas',
-    title: 'Etiquetas',
-    desc: 'Perfiles más mencionados',
-    Icon: Tags,
   },
   {
     id: 'notas',
@@ -289,25 +282,6 @@ export function ProAdminDashboard() {
         .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0)),
     [amateurMatrix],
   )
-  const tagCloud = useMemo(() => {
-    if (!view) return []
-    const counts = new Map<string, number>()
-    for (const s of view.scores) {
-      if (!s.completed) continue
-      const part = view.participants.find((p) => p.id === s.participant_id)
-      if (part?.taster_mode !== 'amateur') continue
-      for (const t of s.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1)
-    }
-    return [...counts.entries()]
-      .map(([id, count]) => ({
-        id,
-        count,
-        label: tagLabel(id),
-        icon: AMATEUR_TAGS.find((t) => t.id === id)?.icon ?? '',
-      }))
-      .sort((a, b) => b.count - a.count)
-  }, [view])
-
   async function copy(text: string, key: string) {
     await navigator.clipboard.writeText(text)
     setCopied(key)
@@ -579,6 +553,9 @@ export function ProAdminDashboard() {
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
                   {view.closed_at &&
                     ` · ${new Date(view.closed_at).toLocaleString('es-ES')}`}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-white/70 tabular-nums">
+                  {appVersionLine()}
                 </p>
               </div>
             </div>
@@ -923,29 +900,6 @@ export function ProAdminDashboard() {
           />
         )}
 
-        {section === 'etiquetas' && (
-          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500 mb-3">
-              Etiquetas más mencionadas
-            </h2>
-            {tagCloud.length === 0 ? (
-              <p className="text-sm text-stone-500">Aún no hay etiquetas de aficionados.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {tagCloud.map((t) => (
-                  <span
-                    key={t.id}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-sm font-bold text-stone-700"
-                  >
-                    {t.icon} {t.label}
-                    <span className="tabular-nums text-stone-400">×{t.count}</span>
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
         {section === 'notas' && (
           <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-stone-100 space-y-3">
@@ -974,7 +928,7 @@ export function ProAdminDashboard() {
                 </div>
               </div>
               <p className="text-xs text-stone-500">
-                Genera un enlace para enviar a los participantes con clasificación, etiquetas y notas.
+                Genera un enlace para enviar a los participantes con clasificación y notas.
               </p>
               {resultsUrl && (
                 <div className="flex gap-2 items-center">
@@ -1160,6 +1114,10 @@ export function ProAdminDashboard() {
             </div>
           </section>
         )}
+
+        <p className="text-center text-[11px] text-stone-400 tabular-nums pt-2">
+          {appVersionLine()}
+        </p>
       </div>
     </div>
   )

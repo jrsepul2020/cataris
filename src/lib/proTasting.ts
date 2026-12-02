@@ -417,12 +417,27 @@ export const proApi = {
   },
 }
 
+function appOrigin(): string {
+  const origin = window.location.origin
+  try {
+    const u = new URL(origin)
+    const local =
+      u.hostname === 'localhost' ||
+      u.hostname === '127.0.0.1' ||
+      u.hostname.endsWith('.local')
+    if (!local && u.protocol === 'http:') u.protocol = 'https:'
+    return u.origin
+  } catch {
+    return origin
+  }
+}
+
 export function participantLink(token: string): string {
-  return `${window.location.origin}/cata/${token}`
+  return `${appOrigin()}/cata/${encodeURIComponent(token)}`
 }
 
 export function adminLink(token: string): string {
-  return `${window.location.origin}/pro/admin/${token}`
+  return `${appOrigin()}/pro/admin/${encodeURIComponent(token)}`
 }
 
 export function gestionPath(tastingId: string, section?: string): string {
@@ -451,11 +466,11 @@ export function tasterInformePath(token: string): string {
 }
 
 export function resultsLink(token: string): string {
-  return `${window.location.origin}/resultados/${token}`
+  return `${appOrigin()}/resultados/${encodeURIComponent(token)}`
 }
 
 export function joinLink(token: string): string {
-  return `${window.location.origin}/unirse/${token}`
+  return `${appOrigin()}/unirse/${encodeURIComponent(token)}`
 }
 
 export function tastingKindLabel(kind: TastingKind | null | undefined): string {
@@ -468,7 +483,6 @@ export type ProAdminSection =
   | 'catadores'
   | 'comparativa'
   | 'amateur'
-  | 'etiquetas'
   | 'notas'
   | 'clasificacion'
   | 'ruleta'

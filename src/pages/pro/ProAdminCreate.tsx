@@ -13,6 +13,7 @@ import {
 } from '../../lib/proTasting'
 import { wineName } from '../../lib/useSampleRows'
 import { isSupabaseConfigured } from '../../lib/supabase'
+import { appVersionLine } from '../../lib/version'
 
 const MAX_TASTERS = 50
 const MAX_WINES = 30
@@ -183,6 +184,9 @@ export function ProAdminCreate() {
             <h1 className="mt-1 text-2xl font-black">Nueva cata privada</h1>
             <p className="mt-1 text-sm text-brand-muted/90">
               Mixta, profesional o Party · enlace de grupo o individuales
+            </p>
+            <p className="mt-1 text-[11px] font-semibold text-white/70 tabular-nums">
+              {appVersionLine()}
             </p>
           </div>
         </div>

@@ -10,6 +10,7 @@ import {
   type ProTastingListItem,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
+import { appVersionLine } from '../../lib/version'
 
 export function ProTastingList() {
   const [pin, setPin] = useState(() => getOrgPin() ?? '')
@@ -127,6 +128,9 @@ export function ProTastingList() {
               <p className="mt-1 text-sm text-brand-muted/90">
                 {items.length} {items.length === 1 ? 'cata' : 'catas'} · resultados en vivo
               </p>
+              <p className="mt-1 text-[11px] font-semibold text-white/70 tabular-nums">
+                {appVersionLine()}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -240,6 +244,9 @@ export function ProTastingList() {
 
         <p className="text-center text-xs text-stone-400 pt-2">
           Los resultados se ven en vivo. No hace falta pagar ni esperar al cierre.
+        </p>
+        <p className="text-center text-[11px] text-stone-400 tabular-nums">
+          {appVersionLine()}
         </p>
       </main>
     </div>
