@@ -11,6 +11,8 @@ export function ProJoin() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [marketingOptIn, setMarketingOptIn] = useState(false)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -44,14 +46,25 @@ export function ProJoin() {
     e.preventDefault()
     setFormError('')
     const trimmed = name.trim()
+    const emailTrim = email.trim()
     if (trimmed.length < 2) {
       setFormError('Escribe tu nombre (mínimo 2 caracteres).')
       return
     }
+    if (emailTrim && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      setFormError('El email no parece válido. Déjalo vacío si no quieres indicarlo.')
+      return
+    }
+    if (marketingOptIn && !emailTrim) {
+      setFormError('Para recibir información comercial indica un email, o desmarca la casilla.')
+      return
+    }
     setSaving(true)
     try {
-      const res = await proApi.joinTasting(joinToken, trimmed)
-      // Guardar token personal en esta sesión de navegador (por si vuelve)
+      const res = await proApi.joinTasting(joinToken, trimmed, {
+        email: emailTrim || undefined,
+        marketingOptIn,
+      })
       try {
         sessionStorage.setItem(
           `pro_join_${res.tasting_id}`,
@@ -68,9 +81,11 @@ export function ProJoin() {
           ? 'La cata está cerrada.'
           : msg === 'PARTICIPANTS_REQUIRED'
             ? 'Se ha alcanzado el máximo de catadores.'
-          : msg === 'PARTICIPANT_NAME_INVALID'
-            ? 'Nombre no válido.'
-            : msg,
+            : msg === 'PARTICIPANT_NAME_INVALID'
+              ? 'Nombre no válido.'
+              : msg === 'EMAIL_INVALID'
+                ? 'Email no válido.'
+                : msg,
       )
     } finally {
       setSaving(false)
@@ -139,15 +154,15 @@ export function ProJoin() {
           >
             <div>
               <h2 className="text-lg font-black text-stone-900 text-center">
-                Escribe tu nombre para empezar
+                Regístrate para empezar
               </h2>
               <p className="mt-2 text-sm text-stone-500 text-center leading-relaxed">
-                Este enlace es compartido. Cada móvil registra su nombre y entra a su propia cata.
+                Solo el nombre es obligatorio. El email es opcional.
               </p>
             </div>
 
             <label className="block space-y-1.5">
-              <span className="label">Tu nombre</span>
+              <span className="label">Tu nombre *</span>
               <input
                 className="field text-lg font-bold"
                 value={name}
@@ -158,6 +173,35 @@ export function ProJoin() {
                 maxLength={80}
                 required
               />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="label">Email (opcional)</span>
+              <input
+                className="field"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Ej. maria@email.com"
+                autoComplete="email"
+                inputMode="email"
+                maxLength={160}
+              />
+            </label>
+
+            <label className="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 accent-[var(--brand)]"
+                checked={marketingOptIn}
+                onChange={(e) => setMarketingOptIn(e.target.checked)}
+              />
+              <span className="text-xs text-stone-600 leading-relaxed">
+                Acepto recibir información comercial sobre esta cata y el software CATARIS.
+                <span className="block mt-1 text-stone-400 font-semibold">
+                  Totalmente voluntario · puedes dejarlo sin marcar
+                </span>
+              </span>
             </label>
 
             {formError && (

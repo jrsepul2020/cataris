@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, CheckCircle2, CircleDashed, Clock3, MessageSquareHeart, Radar, Wine } from 'lucide-react'
+import { Check, CheckCircle2, CircleDashed, Clock3, Download, MessageSquareHeart, Radar, Wine } from 'lucide-react'
 import { BrandMark } from '../../components/BrandMark'
 import {
   nextPendingWineId,
@@ -302,13 +302,20 @@ export function ProCataPanel() {
                 </p>
               )}
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col sm:flex-row gap-2 flex-wrap">
               <Link
                 to={`/cata/${token}/graficos`}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#8e2440] hover:bg-[#fff5f7]"
               >
                 <Radar className="size-4.5" />
                 Ver gráficos organolépticos
+              </Link>
+              <Link
+                to={`/cata/${token}/informe`}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#8e2440] hover:bg-[#fff5f7]"
+              >
+                <Download className="size-4.5" />
+                Descargar mi informe
               </Link>
               {!session.feedback_submitted && (
                 <Link
@@ -393,6 +400,18 @@ export function ProCataPanel() {
             )
           })}
         </ul>
+
+        {!allDone && (
+          <div className="pt-2 text-center">
+            <Link
+              to={`/cata/${token}/informe`}
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline"
+            >
+              <Download className="size-4" />
+              Descargar mi informe
+            </Link>
+          </div>
+        )}
 
         {!session.can_edit && (
           <p className="text-center text-sm text-stone-500 pt-2">

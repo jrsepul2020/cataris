@@ -20,6 +20,8 @@ import { ProGraficos } from './pages/pro/ProGraficos'
 import { ProFeedback } from './pages/pro/ProFeedback'
 import { ProResultados } from './pages/pro/ProResultados'
 import { ProJoin } from './pages/pro/ProJoin'
+import { ProInformeAdmin } from './pages/pro/ProInformeAdmin'
+import { ProInformeCatador } from './pages/pro/ProInformeCatador'
 
 /** Zona de organización: PIN + datos. Los enlaces /cata/:token quedan fuera. */
 function OrganizationApp() {
@@ -59,8 +61,11 @@ export default function App() {
         <Route path="cata/:token/ficha/:sampleId" element={<ProFichaCata />} />
         <Route path="cata/:token/graficos" element={<ProGraficos />} />
         <Route path="cata/:token/encuesta" element={<ProFeedback />} />
+        <Route path="cata/:token/informe" element={<ProInformeCatador />} />
         <Route path="resultados/:resultsToken" element={<ProResultados />} />
         <Route path="unirse/:joinToken" element={<ProJoin />} />
+        <Route path="pro/admin/:adminToken/informe" element={<ProInformeAdmin />} />
+        <Route path="pro/gestion/:tastingId/informe" element={<ProInformeAdmin />} />
         <Route path="pro/admin/:adminToken" element={<ProAdminDashboard />} />
         <Route path="pro/admin/:adminToken/:section" element={<ProAdminDashboard />} />
         <Route path="*" element={<OrganizationApp />} />

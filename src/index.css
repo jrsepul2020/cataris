@@ -173,3 +173,12 @@ a {
 #root {
   isolation: isolate;
 }
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .print\:hidden {
+    display: none !important;
+  }
+}

@@ -49,6 +49,8 @@ export interface ProParticipantAdmin {
   display_name: string
   sort_order: number
   taster_mode: TasterMode | null
+  email?: string | null
+  marketing_opt_in?: boolean
   revoked: boolean
   revoked_at: string | null
 }
@@ -189,10 +191,16 @@ export const proApi = {
     return rpc<ProJoinPeek>('pro_peek_join', { p_join_token: joinToken })
   },
 
-  joinTasting(joinToken: string, displayName: string) {
+  joinTasting(
+    joinToken: string,
+    displayName: string,
+    opts?: { email?: string; marketingOptIn?: boolean },
+  ) {
     return rpc<ProJoinResult>('pro_join_tasting', {
       p_join_token: joinToken,
       p_display_name: displayName,
+      p_email: opts?.email?.trim() ? opts.email.trim() : null,
+      p_marketing_opt_in: !!opts?.marketingOptIn,
     })
   },
 
@@ -427,6 +435,21 @@ export function adminPath(adminToken: string, section?: string): string {
   return section ? `${base}/${section}` : base
 }
 
+export function adminInformePath(auth: {
+  kind: 'token' | 'pin'
+  adminToken?: string
+  tastingId?: string
+}): string {
+  if (auth.kind === 'token' && auth.adminToken) {
+    return `/pro/admin/${auth.adminToken}/informe`
+  }
+  return `/pro/gestion/${auth.tastingId}/informe`
+}
+
+export function tasterInformePath(token: string): string {
+  return `/cata/${token}/informe`
+}
+
 export function resultsLink(token: string): string {
   return `${window.location.origin}/resultados/${token}`
 }
@@ -448,3 +471,5 @@ export type ProAdminSection =
   | 'etiquetas'
   | 'notas'
   | 'clasificacion'
+  | 'ruleta'
+  | 'qr'

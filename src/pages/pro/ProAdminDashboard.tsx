@@ -10,6 +10,12 @@ import {
   Lock,
   Plus,
   RefreshCw,
+  CheckCircle2,
+  Circle,
+  Dices,
+  Download,
+  Maximize2,
+  QrCode as QrCodeIcon,
   Tags,
   Trash2,
   Trophy,
@@ -23,8 +29,11 @@ import {
   type AmateurTagId,
 } from '../../data/amateurCriteria'
 import { BrandMark } from '../../components/BrandMark'
+import { QrCode } from '../../components/QrCode'
 import { getOrgPin } from '../../lib/orgPin'
+import { enterProjection } from '../../lib/printReport'
 import {
+  adminInformePath,
   adminLink,
   adminPath,
   gestionPath,
@@ -41,6 +50,7 @@ import {
   type TasterMode,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
+import { ProRuleta } from './ProRuleta'
 
 type IssuedLinks = Record<string, string>
 
@@ -85,6 +95,18 @@ const SECTIONS: Array<{
     title: 'Clasificaciones',
     desc: 'Ranking por medias',
     Icon: Trophy,
+  },
+  {
+    id: 'ruleta',
+    title: 'Ruleta de la suerte',
+    desc: 'Sortea una botella entre asistentes',
+    Icon: Dices,
+  },
+  {
+    id: 'qr',
+    title: 'QR grande',
+    desc: 'Proyecta el enlace de grupo o resultados',
+    Icon: QrCodeIcon,
   },
 ]
 
@@ -627,6 +649,80 @@ export function ProAdminDashboard() {
         {!section && (
           <>
             <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-3">
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                Checklist de fin de cata
+              </h2>
+              <ul className="space-y-2 text-sm">
+                <CheckItem
+                  done={progress.pct === 100 && progress.maxScores > 0}
+                  label={`Fichas completadas (${progress.pct}%)`}
+                />
+                <CheckItem
+                  done={view.status === 'closed'}
+                  label={
+                    view.status === 'closed'
+                      ? 'Cata cerrada'
+                      : 'Cerrar cata cuando terminen'
+                  }
+                />
+                <li className="flex items-start gap-2 text-stone-700">
+                  <Circle className="size-4 mt-0.5 text-stone-300 shrink-0" />
+                  <span>
+                    Ruleta (opcional) ·{' '}
+                    <Link to={sectionPath('ruleta')} className="font-bold text-brand hover:underline">
+                      Abrir ruleta
+                    </Link>
+                  </span>
+                </li>
+                <li className="flex items-start gap-2 text-stone-700">
+                  <Circle className="size-4 mt-0.5 text-stone-300 shrink-0" />
+                  <span>
+                    Descargar informe ·{' '}
+                    {auth ? (
+                      <Link
+                        to={adminInformePath(
+                          auth.kind === 'token'
+                            ? { kind: 'token', adminToken: auth.adminToken }
+                            : { kind: 'pin', tastingId: auth.tastingId },
+                        )}
+                        className="font-bold text-brand hover:underline"
+                      >
+                        Abrir informe PDF
+                      </Link>
+                    ) : null}
+                    <span className="text-stone-400"> · envíalo tú por WhatsApp</span>
+                  </span>
+                </li>
+                <CheckItem
+                  done={false}
+                  label="Eliminar cata cuando ya no la necesites (zona peligrosa abajo)"
+                />
+              </ul>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {auth && (
+                  <Link
+                    to={adminInformePath(
+                      auth.kind === 'token'
+                        ? { kind: 'token', adminToken: auth.adminToken }
+                        : { kind: 'pin', tastingId: auth.tastingId },
+                    )}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white"
+                  >
+                    <Download className="size-3.5" />
+                    Informe de la cata
+                  </Link>
+                )}
+                <Link
+                  to={sectionPath('qr')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2 text-xs font-bold text-stone-700"
+                >
+                  <QrCodeIcon className="size-3.5" />
+                  QR grande
+                </Link>
+              </div>
+            </section>
+
+            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
@@ -779,9 +875,15 @@ export function ProAdminDashboard() {
                           <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-stone-600">
                             {modeLabel(p.taster_mode)}
                           </span>
+                          {p.marketing_opt_in && (
+                            <span className="ml-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand">
+                              Opt-in
+                            </span>
+                          )}
                         </p>
                         <p className="text-xs text-stone-500">
                           {scored}/{view.wines.length} vinos completados
+                          {p.email ? ` · ${p.email}` : ''}
                           {p.revoked && (
                             <span className="ml-2 text-rose-600 font-semibold">· Revocado</span>
                           )}
@@ -991,8 +1093,112 @@ export function ProAdminDashboard() {
             )}
           </div>
         )}
+
+        {section === 'ruleta' && (
+          <div className="space-y-3">
+            <div className="flex justify-end print:hidden">
+              <button
+                type="button"
+                onClick={() => enterProjection()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700"
+              >
+                <Maximize2 className="size-3.5" />
+                Pantalla completa
+              </button>
+            </div>
+            <ProRuleta view={view} />
+          </div>
+        )}
+
+        {section === 'qr' && (
+          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-8 space-y-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                  QR grande
+                </h2>
+                <p className="mt-1 text-xs text-stone-500">
+                  Proyecta en sala para que entren con el móvil. Funciona también en el móvil
+                  (pantalla completa del navegador).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => enterProjection()}
+                className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold"
+              >
+                <Maximize2 className="size-3.5" />
+                Pantalla completa
+              </button>
+            </div>
+
+            <div className="grid gap-10 sm:grid-cols-2 place-items-center">
+              {joinUrl || view.has_join_link ? (
+                <div className="text-center space-y-3">
+                  {joinUrl ? (
+                    <QrCode data={joinUrl} size={280} label="Unirse a la cata" />
+                  ) : (
+                    <p className="text-sm text-stone-500 max-w-xs">
+                      Hay enlace de grupo, pero no está en este dispositivo. Regenera el enlace
+                      de grupo en el dashboard para mostrar el QR.
+                    </p>
+                  )}
+                  {joinUrl && (
+                    <button
+                      type="button"
+                      onClick={() => void copy(joinUrl, 'join')}
+                      className="text-xs font-bold text-brand hover:underline"
+                    >
+                      {copied === 'join' ? 'Copiado' : 'Copiar enlace de grupo'}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-stone-500">Crea primero el enlace de grupo.</p>
+              )}
+
+              {resultsUrl ? (
+                <div className="text-center space-y-3">
+                  <QrCode data={resultsUrl} size={280} label="Ver resultados" />
+                  <button
+                    type="button"
+                    onClick={() => void copy(resultsUrl, 'results')}
+                    className="text-xs font-bold text-brand hover:underline"
+                  >
+                    {copied === 'results' ? 'Copiado' : 'Copiar enlace de resultados'}
+                  </button>
+                </div>
+              ) : (
+                <div className="text-center space-y-3 max-w-xs">
+                  <p className="text-sm text-stone-500">
+                    Aún no hay enlace de resultados. Créalo en «Puntuaciones y notas».
+                  </p>
+                  <Link
+                    to={sectionPath('notas')}
+                    className="inline-flex text-xs font-bold text-brand hover:underline"
+                  >
+                    Ir a notas / resultados
+                  </Link>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
       </div>
     </div>
+  )
+}
+
+function CheckItem({ done, label }: { done: boolean; label: string }) {
+  return (
+    <li className="flex items-start gap-2 text-stone-700">
+      {done ? (
+        <CheckCircle2 className="size-4 mt-0.5 text-brand shrink-0" />
+      ) : (
+        <Circle className="size-4 mt-0.5 text-stone-300 shrink-0" />
+      )}
+      <span className={done ? 'font-semibold text-stone-800' : ''}>{label}</span>
+    </li>
   )
 }
 

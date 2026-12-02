@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { Maximize2 } from 'lucide-react'
 import { BrandMark } from '../../components/BrandMark'
+import { enterProjection } from '../../lib/printReport'
 import {
   AMATEUR_TAGS,
   tagLabel,
@@ -132,16 +134,28 @@ export function ProResultados() {
   return (
     <div className="min-h-dvh bg-[#f4f3ef]">
       <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-14 text-center">
-          <BrandMark className="mx-auto size-20 shadow-xl ring-2 ring-white/30" />
-          <p className="mt-5 text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-            Resultados finales
-          </p>
-          <h1 className="mt-2 text-2xl sm:text-3xl font-black">{view.name}</h1>
-          <p className="mt-2 text-sm text-brand-muted">
-            {view.status === 'closed' ? 'Cata cerrada' : 'Cata en curso'}
-            {view.closed_at && ` · ${new Date(view.closed_at).toLocaleString('es-ES')}`}
-          </p>
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-14">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => enterProjection()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25"
+            >
+              <Maximize2 className="size-3.5" />
+              Pantalla completa
+            </button>
+          </div>
+          <div className="text-center">
+            <BrandMark className="mx-auto size-20 shadow-xl ring-2 ring-white/30" />
+            <p className="mt-5 text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+              Resultados finales
+            </p>
+            <h1 className="mt-2 text-2xl sm:text-3xl font-black">{view.name}</h1>
+            <p className="mt-2 text-sm text-brand-muted">
+              {view.status === 'closed' ? 'Cata cerrada' : 'Cata en curso'}
+              {view.closed_at && ` · ${new Date(view.closed_at).toLocaleString('es-ES')}`}
+            </p>
+          </div>
         </div>
       </header>
 
