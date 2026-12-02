@@ -57,7 +57,6 @@ import { QrCode } from '../../components/QrCode'
 import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection } from '../../lib/printReport'
 import {
-  adminInformeLink,
   adminInformePath,
   adminLink,
   adminPath,
@@ -326,7 +325,7 @@ export function ProAdminDashboard() {
     return () => {
       window.clearTimeout(debounce)
       setLive(false)
-      void supabase.removeChannel(channel)
+      void supabase?.removeChannel(channel)
     }
   }, [auth, view?.tasting_id, load])
 
@@ -892,7 +891,6 @@ export function ProAdminDashboard() {
         ? { kind: 'pin' as const, tastingId: auth.tastingId }
         : null
   const informeHref = informeAuth ? adminInformePath(informeAuth) : null
-  const informeUrl = informeAuth ? adminInformeLink(informeAuth) : null
 
   function summaryText() {
     if (!view) return ''
