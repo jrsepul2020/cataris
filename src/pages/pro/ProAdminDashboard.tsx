@@ -54,6 +54,7 @@ import {
 import { BrandMark } from '../../components/BrandMark'
 import { DataRetentionNotice } from '../../components/DataRetentionNotice'
 import { QrCode } from '../../components/QrCode'
+import { CATARIS_PROMO } from '../../lib/catarisPromo'
 import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection } from '../../lib/printReport'
 import {
@@ -949,23 +950,18 @@ export function ProAdminDashboard() {
   const sectionMeta = section ? SECTIONS.find((s) => s.id === section) : null
 
   const activeCount = view.participants.filter((p) => !p.revoked).length
-  const todayLabel = new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date())
 
   return (
     <div className="min-h-full min-w-0 max-w-full overflow-x-hidden bg-[#f4f3ef]">
       <header className="relative overflow-hidden bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
         <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/[0.04]" />
         <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-16 sm:pt-8 sm:pb-20">
-          <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-            <div className="flex items-start gap-3 min-w-0 w-full sm:flex-1">
+          <div className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+            <div className="flex items-start gap-3 sm:gap-5 min-w-0 w-full sm:flex-1">
               {section ? (
                 <Link
                   to={basePath}
-                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0"
+                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0 mt-1"
                   aria-label="Volver al dashboard"
                 >
                   <ArrowLeft className="size-5" />
@@ -973,27 +969,29 @@ export function ProAdminDashboard() {
               ) : isSuperAdmin ? (
                 <Link
                   to="/pro"
-                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0"
+                  className="size-10 grid place-items-center rounded-xl hover:bg-white/10 shrink-0 mt-1"
                   aria-label="Volver a Catas privadas"
                 >
                   <ArrowLeft className="size-5" />
                 </Link>
               ) : null}
-              <BrandMark className="size-11 shadow-md ring-2 ring-white/20 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-                  {sectionMeta
-                    ? `CATARIS PRO · ${sectionMeta.title}`
-                    : 'CATARIS PRO · Panel de cata'}
-                </p>
-                <h1 className="mt-1 text-xl sm:text-4xl font-black tracking-tight leading-tight break-words text-balance">
-                  {view.name}
+              <BrandMark
+                size="lg"
+                alt="CATARIS PRO"
+                className="size-20 sm:size-24 shadow-xl ring-2 ring-white/30 shrink-0"
+              />
+              <div className="min-w-0 flex-1 pt-0.5">
+                <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-none text-white">
+                  {CATARIS_PROMO.product}
                 </h1>
-                <p className="mt-1.5 text-sm text-brand-muted/90 break-words">
-                  <span className="hidden sm:inline">
-                    {todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}
-                    {' · '}
-                  </span>
+                <p className="mt-1.5 text-sm sm:text-base font-semibold text-brand-accent">
+                  {CATARIS_PROMO.tagline}
+                </p>
+                <p className="mt-3 text-base sm:text-xl font-extrabold leading-snug break-words text-balance text-white/95">
+                  {view.name}
+                </p>
+                <p className="mt-1 text-sm text-brand-muted/90 break-words">
+                  {sectionMeta ? `${sectionMeta.title} · ` : ''}
                   {view.status === 'open' ? 'Abierta' : 'Cerrada'}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
                   {live ? ' · en vivo' : ''}

@@ -62,14 +62,20 @@ export function ProTastingList() {
     return (
       <div className="min-h-full bg-[#f4f3ef]">
         <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-14 flex items-start gap-4">
-            <BrandMark className="size-16 sm:size-20 shadow-lg ring-2 ring-white/25" />
-            <div>
-              <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-14 flex items-start gap-4 sm:gap-5">
+            <BrandMark
+              size="lg"
+              alt="CATARIS PRO"
+              className="size-20 sm:size-24 shadow-xl ring-2 ring-white/30"
+            />
+            <div className="min-w-0 pt-0.5">
+              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-none">
                 CATARIS PRO
+              </h1>
+              <p className="mt-2 text-sm sm:text-base font-semibold text-brand-accent">
+                Catas privadas profesionales y party en el móvil
               </p>
-              <h1 className="mt-2 text-2xl sm:text-3xl font-black">Catas privadas</h1>
-              <p className="mt-2 text-sm text-brand-muted/90">
+              <p className="mt-3 text-sm text-brand-muted/90">
                 Introduce el PIN de organización para ver y gestionar tus catas.
               </p>
             </div>
@@ -118,14 +124,20 @@ export function ProTastingList() {
     <div className="min-h-full bg-[#f4f3ef]">
       <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 pb-14 flex flex-wrap items-end justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <BrandMark className="size-14 shadow-lg ring-2 ring-white/25" />
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
+          <div className="flex items-start gap-4 sm:gap-5 min-w-0">
+            <BrandMark
+              size="lg"
+              alt="CATARIS PRO"
+              className="size-20 sm:size-24 shadow-xl ring-2 ring-white/30"
+            />
+            <div className="min-w-0 pt-0.5">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-none">
                 CATARIS PRO
+              </h1>
+              <p className="mt-1.5 text-sm font-semibold text-brand-accent">
+                Catas privadas · panel organizador
               </p>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-black">Catas privadas</h1>
-              <p className="mt-1 text-sm text-brand-muted/90">
+              <p className="mt-2 text-sm text-brand-muted/90">
                 {items.length} {items.length === 1 ? 'cata' : 'catas'} · resultados en vivo
               </p>
               <p className="mt-1 text-[11px] font-semibold text-white/70 tabular-nums">
