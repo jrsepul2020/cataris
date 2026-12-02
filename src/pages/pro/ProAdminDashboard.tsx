@@ -967,14 +967,15 @@ export function ProAdminDashboard() {
                   <ArrowLeft className="size-5" />
                 </Link>
                 <BrandMark
+                  size="lg"
                   alt="CATARIS PRO"
-                  className="size-12 sm:size-14 shadow-lg ring-2 ring-white/25 shrink-0"
+                  className="size-14 sm:size-16 shadow-lg ring-2 ring-white/25 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-lg sm:text-xl font-black tracking-tight leading-none">
+                  <p className="text-2xl sm:text-3xl font-black tracking-tight leading-none">
                     {CATARIS_PROMO.product}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-brand-accent">
+                  <p className="mt-1 text-xs sm:text-sm font-semibold text-brand-accent">
                     {sectionMeta?.title ?? 'Sección'}
                   </p>
                 </div>
@@ -1005,13 +1006,13 @@ export function ProAdminDashboard() {
                 <BrandMark
                   size="lg"
                   alt="CATARIS PRO"
-                  className="size-16 sm:size-24 shadow-xl ring-2 ring-white/30 shrink-0"
+                  className="size-20 sm:size-28 shadow-xl ring-2 ring-white/30 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-2xl sm:text-4xl font-black tracking-tight leading-none">
+                  <p className="text-3xl sm:text-5xl font-black tracking-tight leading-none">
                     {CATARIS_PROMO.product}
                   </p>
-                  <p className="mt-1.5 text-sm sm:text-base font-semibold text-brand-accent leading-snug">
+                  <p className="mt-2 text-sm sm:text-lg font-semibold text-brand-accent leading-snug">
                     {CATARIS_PROMO.tagline}
                   </p>
                 </div>
@@ -1253,14 +1254,20 @@ export function ProAdminDashboard() {
                                 to={sectionPath('vinos')}
                                 className="flex items-center gap-3 px-4 sm:px-5 py-3 hover:bg-[#faf9f6] transition-colors"
                               >
-                                <div className="min-w-0 flex-1">
+                                <div className="min-w-0 flex-1 space-y-1.5">
                                   <p className="font-bold text-stone-900 truncate">
                                     {w.sort_order}. {wineLabel(w)}
                                   </p>
-                                  <p className="text-xs text-stone-500 truncate">
-                                    {SHEET_KIND_LABEL[sheetKindFromCategory(w.category)]}
-                                    {w.winery ? ` · ${w.winery}` : ''}
-                                  </p>
+                                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                    <SheetKindBadge
+                                      kind={sheetKindFromCategory(w.category)}
+                                    />
+                                    {w.winery ? (
+                                      <span className="text-sm font-semibold text-stone-600 truncate">
+                                        {w.winery}
+                                      </span>
+                                    ) : null}
+                                  </div>
                                 </div>
                                 <div className="text-right shrink-0">
                                   {proAvg?.avg != null && (
@@ -1522,16 +1529,25 @@ export function ProAdminDashboard() {
                         </>
                       ) : (
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-black text-stone-900">
+                          <div className="min-w-0 space-y-2">
+                            <p className="font-black text-stone-900 text-base sm:text-lg">
                               {w.sort_order}. {wineLabel(w)}
                             </p>
-                            <p className="mt-0.5 text-xs text-stone-500">
-                              {SHEET_KIND_LABEL[sheetKindFromCategory(w.category)]}
-                              {w.winery ? ` · ${w.winery}` : ''}
-                              {w.variety ? ` · ${w.variety}` : ''}
-                              {w.vintage ? ` · ${w.vintage}` : ''}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <SheetKindBadge
+                                kind={sheetKindFromCategory(w.category)}
+                              />
+                              {[w.winery, w.variety, w.vintage]
+                                .filter(Boolean)
+                                .map((t) => (
+                                  <span
+                                    key={String(t)}
+                                    className="text-sm font-semibold text-stone-600"
+                                  >
+                                    {t}
+                                  </span>
+                                ))}
+                            </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -2231,6 +2247,20 @@ function ProQuickLink({
       </span>
       <ChevronRight className="size-4 shrink-0 text-stone-300" />
     </Link>
+  )
+}
+
+function SheetKindBadge({ kind }: { kind: WineSheetKind }) {
+  const styles =
+    kind === 'espumoso'
+      ? 'bg-[#fff4d6] text-[#8a5a00] ring-[#f0d48a]'
+      : 'bg-[#fbe7ec] text-[#8e2440] ring-[#f0c4cf]'
+  return (
+    <span
+      className={`inline-flex items-center rounded-lg px-2.5 py-1 text-sm font-extrabold tracking-wide ring-1 ${styles}`}
+    >
+      {SHEET_KIND_LABEL[kind]}
+    </span>
   )
 }
 

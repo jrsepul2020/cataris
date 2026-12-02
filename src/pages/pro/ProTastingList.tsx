@@ -66,13 +66,13 @@ export function ProTastingList() {
             <BrandMark
               size="lg"
               alt="CATARIS PRO"
-              className="size-20 sm:size-24 shadow-xl ring-2 ring-white/30"
+              className="size-24 sm:size-28 shadow-xl ring-2 ring-white/30"
             />
             <div className="min-w-0 pt-0.5">
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-none">
+              <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-none">
                 CATARIS PRO
               </h1>
-              <p className="mt-2 text-sm sm:text-base font-semibold text-brand-accent">
+              <p className="mt-2 text-sm sm:text-lg font-semibold text-brand-accent">
                 Catas privadas profesionales y party en el móvil
               </p>
               <p className="mt-3 text-sm text-brand-muted/90">
@@ -128,13 +128,13 @@ export function ProTastingList() {
             <BrandMark
               size="lg"
               alt="CATARIS PRO"
-              className="size-20 sm:size-24 shadow-xl ring-2 ring-white/30"
+              className="size-20 sm:size-28 shadow-xl ring-2 ring-white/30"
             />
             <div className="min-w-0 pt-0.5">
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-none">
+              <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-none">
                 CATARIS PRO
               </h1>
-              <p className="mt-1.5 text-sm font-semibold text-brand-accent">
+              <p className="mt-1.5 text-sm sm:text-lg font-semibold text-brand-accent">
                 Catas privadas · panel organizador
               </p>
               <p className="mt-2 text-sm text-brand-muted/90">
