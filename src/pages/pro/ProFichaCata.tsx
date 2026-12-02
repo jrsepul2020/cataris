@@ -182,24 +182,24 @@ export function ProFichaCata() {
         </p>
       )}
 
-      <div className="hidden desk:flex flex-1 min-h-0 gap-3 p-3 overflow-hidden">
-        <div className="basis-[62%] grow-0 shrink-0 min-w-0 min-h-0">
+      <div className="hidden desk:flex flex-1 min-h-0 gap-2 p-2 overflow-hidden max-w-[1280px] mx-auto w-full">
+        <div className="basis-[66%] grow-0 shrink-0 min-w-0 min-h-0 flex items-stretch">
           <ScoringGrid scores={criteria} onScore={setCriterion} />
         </div>
-        <aside className="flex-1 min-w-0 min-h-0 flex flex-col gap-3 rounded-2xl bg-white border border-stone-200/80 p-4 overflow-hidden">
+        <aside className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 rounded-xl bg-white border border-stone-200/80 p-3 overflow-hidden">
           <div className="flex items-end justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">Total</p>
-              <p className={`text-5xl font-black tabular-nums ${total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'}`}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">Total</p>
+              <p className={`text-3xl font-black tabular-nums ${total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'}`}>
                 {total}
               </p>
             </div>
-            <p className={`text-sm font-extrabold ${medalTextClass(medal)}`}>
+            <p className={`text-xs font-extrabold ${medalTextClass(medal)}`}>
               {done === TOTAL_CRITERIA ? medalLabel(medal) : `${done}/${TOTAL_CRITERIA}`}
             </p>
           </div>
           <div className="flex-1 min-h-0 flex flex-col">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
               Notas de cata
             </label>
             <textarea
@@ -210,8 +210,8 @@ export function ProFichaCata() {
                 setSaved(false)
               }}
               readOnly={!canEdit}
-              rows={6}
-              className="mt-1.5 flex-1 min-h-0 w-full resize-none rounded-xl border border-amber-200 bg-[#fffbf1] px-3 py-2 text-sm"
+              rows={5}
+              className="mt-1 flex-1 min-h-0 w-full resize-none rounded-lg border border-amber-200 bg-[#fffbf1] px-2.5 py-1.5 text-sm"
               placeholder="Aromas, sabores, impresión…"
             />
           </div>
@@ -221,7 +221,7 @@ export function ProFichaCata() {
             saved={saved}
             pending={pending && canEdit}
             onSave={() => void handleSave()}
-            className="w-full min-h-14 text-sm"
+            className="w-full min-h-11 text-xs"
           />
         </aside>
       </div>

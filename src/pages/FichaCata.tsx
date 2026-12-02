@@ -188,9 +188,9 @@ export function FichaCata() {
         </div>
       </header>
 
-      {/* —— Horizontal (tablet / escritorio): ficha 58 % · barra lateral 42 % —— */}
-      <div className="hidden desk:flex flex-1 min-h-0 gap-3 p-3 overflow-hidden">
-        <div className="basis-[58%] grow-0 shrink-0 min-w-0 min-h-0">
+      {/* —— Horizontal (tablet / escritorio): ficha · barra lateral —— */}
+      <div className="hidden desk:flex flex-1 min-h-0 gap-2 p-2 overflow-hidden max-w-[1280px] mx-auto w-full">
+        <div className="basis-[66%] grow-0 shrink-0 min-w-0 min-h-0 flex items-stretch">
           <ScoringGrid
             scores={criteria}
             onScore={(id, value) => void setCriterion(sample.id, id, value)}

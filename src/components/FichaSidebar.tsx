@@ -44,20 +44,20 @@ export function FichaSidebar({
   const pct = Math.round((done / TOTAL_CRITERIA) * 100)
 
   return (
-    <aside className="h-full min-h-0 flex flex-col gap-3 p-4 bg-white border border-stone-200/80 rounded-2xl overflow-hidden">
+    <aside className="h-full min-h-0 flex flex-col gap-2 p-3 bg-white border border-stone-200/80 rounded-xl overflow-hidden">
       <div className="shrink-0">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-stone-100 text-stone-500 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="rounded-full bg-stone-100 text-stone-500 px-2 py-0.5 text-[10px] font-semibold tabular-nums">
             {showCode && sample.code ? `Muestra ${sample.code} · ` : ''}
             {index + 1}/{totalSamples}
           </span>
           {sample.category && (
-            <span className="rounded-full bg-[#e5f6cf] text-[#3d6a14] px-2.5 py-0.5 text-[11px] font-bold">
+            <span className="rounded-full bg-[#e5f6cf] text-[#3d6a14] px-2 py-0.5 text-[10px] font-bold">
               {sample.category}
             </span>
           )}
           {(sample.variety || sample.vintage) && (
-            <span className="rounded-full bg-stone-100 text-stone-600 px-2.5 py-0.5 text-[11px] font-semibold">
+            <span className="rounded-full bg-stone-100 text-stone-600 px-2 py-0.5 text-[10px] font-semibold">
               {[sample.variety, sample.vintage].filter(Boolean).join(' · ')}
             </span>
           )}
@@ -65,8 +65,8 @@ export function FichaSidebar({
       </div>
 
       {/* Puntuación */}
-      <div className="shrink-0 rounded-xl bg-stone-50 px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
+      <div className="shrink-0 rounded-lg bg-stone-50 px-3 py-2">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-400">
               Puntuación total
@@ -75,20 +75,20 @@ export function FichaSidebar({
               className={`font-black tabular-nums leading-none ${
                 total > 0 ? TOTAL_SCORE_COLOR : 'text-stone-300'
               }`}
-              style={{ fontSize: 'clamp(3rem, 7vh, 4.75rem)' }}
+              style={{ fontSize: 'clamp(1.75rem, 4.5vh, 2.75rem)' }}
             >
               {total}
             </p>
           </div>
           {showMedal && <MedalBadge medal={medal} />}
         </div>
-        <div className="mt-2 h-1.5 rounded-full bg-stone-200 overflow-hidden">
+        <div className="mt-1.5 h-1.5 rounded-full bg-stone-200 overflow-hidden">
           <div
             className="h-full rounded-full bg-[#1f9d5c] transition-all"
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="mt-1 text-xs font-semibold text-stone-500">
+        <p className="mt-1 text-[11px] font-semibold text-stone-500">
           {done} de {TOTAL_CRITERIA} criterios
         </p>
       </div>
@@ -103,16 +103,16 @@ export function FichaSidebar({
           saved={saved}
           pending={pending}
           onSave={onSave}
-          className="flex-1 px-4 py-3.5 text-sm xl:text-base"
+          className="flex-1 min-h-11 px-3 py-2.5 text-xs"
         />
         <button
           type="button"
           onClick={onReset}
-          className="shrink-0 w-12 grid place-items-center rounded-xl bg-[#ffd9dc] text-[#a8262f] hover:bg-[#ffc9cd]"
+          className="shrink-0 w-10 grid place-items-center rounded-lg bg-[#ffd9dc] text-[#a8262f] hover:bg-[#ffc9cd]"
           aria-label="Reiniciar puntuación"
           title="Reiniciar puntuación"
         >
-          <RotateCcw className="size-4.5" />
+          <RotateCcw className="size-4" />
         </button>
       </div>
     </aside>

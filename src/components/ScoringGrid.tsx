@@ -8,8 +8,8 @@ import {
 import { CATEGORY_COLOR, TONE_HEADER } from '../data/tones'
 import { ScoreSquare } from './ScoreSquare'
 
-const CAT_COL = 'w-10 xl:w-12'
-const LABEL_COL = 'w-32 lg:w-36 xl:w-44'
+const CAT_COL = 'w-8 lg:w-9'
+const LABEL_COL = 'w-28 lg:w-32 xl:w-36'
 
 export function ScoringGrid({
   scores,
@@ -19,21 +19,21 @@ export function ScoringGrid({
   onScore: (id: CriterionId, value: number) => void
 }) {
   return (
-    <div className="h-full min-h-0 flex flex-col rounded-2xl bg-white border border-stone-200/80 overflow-hidden">
-      <div className="shrink-0 flex border-b-2 border-stone-100">
+    <div className="h-full min-h-0 max-h-[720px] flex flex-col rounded-xl bg-white border border-stone-200/80 overflow-hidden">
+      <div className="shrink-0 flex border-b border-stone-100">
         <div className={`${CAT_COL} shrink-0`} />
-        <div className={`${LABEL_COL} shrink-0 flex items-center px-3`}>
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+        <div className={`${LABEL_COL} shrink-0 flex items-center px-2`}>
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
             Criterio
           </span>
         </div>
-        <div className="flex-1 grid grid-cols-5 gap-2 px-2 py-1.5">
+        <div className="flex-1 grid grid-cols-5 gap-1 px-1.5 py-1">
           {QUALITY_HEADERS.map((h) => (
             <div
               key={h.id}
-              className={`flex items-center justify-center rounded-lg py-2 px-1 text-center ${TONE_HEADER[h.tone]}`}
+              className={`flex items-center justify-center rounded-md py-1 px-0.5 text-center ${TONE_HEADER[h.tone]}`}
             >
-              <span className="text-[10px] lg:text-[11px] xl:text-xs font-extrabold uppercase tracking-wide leading-tight">
+              <span className="text-[9px] lg:text-[10px] font-extrabold uppercase tracking-wide leading-tight">
                 {h.label}
               </span>
             </div>
@@ -62,7 +62,7 @@ function CategoryBlock({
   return (
     // Crece según nº de criterios para que todas las filas midan lo mismo
     <div
-      className="min-h-0 flex border-b-2 border-stone-100 last:border-b-0"
+      className="min-h-0 flex border-b border-stone-100 last:border-b-0"
       style={{ flex: `${category.criteria.length} 1 0%` }}
     >
       <div
@@ -70,7 +70,7 @@ function CategoryBlock({
         style={{ backgroundColor: CATEGORY_COLOR[category.id] }}
       >
         <span
-          className="text-xs xl:text-sm font-black tracking-[0.22em] uppercase whitespace-nowrap text-white"
+          className="text-[10px] lg:text-xs font-black tracking-[0.18em] uppercase whitespace-nowrap text-white"
           style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
         >
           {category.label}
@@ -88,14 +88,14 @@ function CategoryBlock({
           return (
             <div
               key={criterion.id}
-              className="flex-1 min-h-0 flex items-stretch border-b border-stone-100 last:border-b-0"
+              className="flex-1 min-h-0 flex items-center border-b border-stone-100 last:border-b-0"
             >
-              <div className={`${LABEL_COL} shrink-0 flex items-center px-3`}>
-                <span className="text-sm xl:text-[15px] font-extrabold text-stone-900 leading-snug line-clamp-2">
+              <div className={`${LABEL_COL} shrink-0 flex items-center px-2`}>
+                <span className="text-xs lg:text-sm font-extrabold text-stone-900 leading-snug line-clamp-2">
                   {criterion.label}
                 </span>
               </div>
-              <div className="flex-1 min-w-0 grid grid-cols-5 gap-2 px-2 py-1">
+              <div className="flex-1 min-w-0 grid grid-cols-5 gap-1 px-1.5 py-0.5">
                 {cells.map((opt, col) => (
                   <ScoreSquare
                     key={col}

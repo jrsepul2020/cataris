@@ -433,11 +433,11 @@ function appOrigin(): string {
 }
 
 export function participantLink(token: string): string {
-  return `${appOrigin()}/cata/${encodeURIComponent(token)}`
+  return `${appOrigin()}/cata/${token}`
 }
 
 export function adminLink(token: string): string {
-  return `${appOrigin()}/pro/admin/${encodeURIComponent(token)}`
+  return `${appOrigin()}/pro/admin/${token}`
 }
 
 export function gestionPath(tastingId: string, section?: string): string {
@@ -466,11 +466,11 @@ export function tasterInformePath(token: string): string {
 }
 
 export function resultsLink(token: string): string {
-  return `${appOrigin()}/resultados/${encodeURIComponent(token)}`
+  return `${appOrigin()}/resultados/${token}`
 }
 
 export function joinLink(token: string): string {
-  return `${appOrigin()}/unirse/${encodeURIComponent(token)}`
+  return `${appOrigin()}/unirse/${token}`
 }
 
 export function tastingKindLabel(kind: TastingKind | null | undefined): string {
