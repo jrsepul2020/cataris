@@ -956,12 +956,12 @@ export function ProAdminDashboard() {
   }).format(new Date())
 
   return (
-    <div className="min-h-full bg-[#f4f3ef]">
+    <div className="min-h-full min-w-0 max-w-full overflow-x-hidden bg-[#f4f3ef]">
       <header className="relative overflow-hidden bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
         <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/[0.04]" />
         <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-16 sm:pt-8 sm:pb-20">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0 w-full sm:flex-1">
               {section ? (
                 <Link
                   to={basePath}
@@ -980,22 +980,25 @@ export function ProAdminDashboard() {
                 </Link>
               ) : null}
               <BrandMark className="size-11 shadow-md ring-2 ring-white/20 shrink-0" />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
                   {sectionMeta
                     ? `CATARIS PRO · ${sectionMeta.title}`
                     : 'CATARIS PRO · Panel de cata'}
                 </p>
-                <h1 className="mt-1 text-2xl sm:text-4xl font-black tracking-tight truncate">
+                <h1 className="mt-1 text-xl sm:text-4xl font-black tracking-tight leading-tight break-words text-balance">
                   {view.name}
                 </h1>
-                <p className="mt-1.5 text-sm text-brand-muted/90">
-                  {todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}
-                  {` · ${view.status === 'open' ? 'Abierta' : 'Cerrada'}`}
+                <p className="mt-1.5 text-sm text-brand-muted/90 break-words">
+                  <span className="hidden sm:inline">
+                    {todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}
+                    {' · '}
+                  </span>
+                  {view.status === 'open' ? 'Abierta' : 'Cerrada'}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
                   {live ? ' · en vivo' : ''}
                 </p>
-                <p className="mt-1 text-[11px] font-semibold text-white/65 tabular-nums">
+                <p className="mt-1 text-[11px] font-semibold text-white/65 tabular-nums break-all">
                   {appVersionLine()}
                   {lastUpdatedAt
                     ? ` · ${new Date(lastUpdatedAt).toLocaleTimeString('es-ES', {
@@ -1007,11 +1010,11 @@ export function ProAdminDashboard() {
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {!section && (
                 <Link
                   to={sectionPath('enlace')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand shadow-lg shadow-black/15 hover:bg-brand-soft transition"
+                  className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand shadow-lg shadow-black/15 hover:bg-brand-soft transition"
                 >
                   <Smartphone className="size-4" />
                   Enlace móvil
@@ -1052,12 +1055,12 @@ export function ProAdminDashboard() {
         </div>
       </header>
 
-      <div className="relative max-w-6xl mx-auto px-3 sm:px-8 -mt-10 sm:-mt-12 pb-12 space-y-5 sm:space-y-6">
+      <div className="relative max-w-6xl mx-auto w-full min-w-0 px-4 sm:px-8 -mt-10 sm:-mt-12 pb-12 space-y-5 sm:space-y-6">
         <DataRetentionNotice variant="admin" downloadHref={informeHref} />
 
         {!section && (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
               <ProKpi
                 to={sectionPath('vinos')}
                 icon={Grape}
@@ -1072,7 +1075,7 @@ export function ProAdminDashboard() {
                 tint="bg-brand-soft text-brand"
                 label="Completadas"
                 value={progress.completedScores}
-                hint={`${progress.pct}% de la sesión`}
+                hint={`${progress.pct}% sesión`}
                 bar={progress.pct}
               />
               <ProKpi
@@ -1081,7 +1084,7 @@ export function ProAdminDashboard() {
                 tint="bg-[#fff1dc] text-[#b0650d]"
                 label="Catadores"
                 value={activeCount}
-                hint={`${progress.pending.length} sin empezar · ${progress.partial.length} en curso`}
+                hint={`${progress.partial.length} en curso`}
               />
               <ProKpi
                 to={sectionPath('clasificacion')}
@@ -1091,18 +1094,18 @@ export function ProAdminDashboard() {
                 value={homeStats.avgLabel}
                 hint={
                   homeStats.best != null
-                    ? `máxima ${homeStats.best}`
-                    : 'sin fichas completas'
+                    ? `máx. ${homeStats.best}`
+                    : 'sin fichas'
                 }
               />
             </div>
 
-            <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
-              <div className="lg:col-span-2 space-y-5 sm:space-y-6">
+            <div className="grid gap-5 sm:gap-6 lg:grid-cols-3 min-w-0">
+              <div className="lg:col-span-2 space-y-5 sm:space-y-6 min-w-0">
                 {joinUrl ? (
                   <Link
                     to={sectionPath('enlace')}
-                    className="group flex items-center gap-4 rounded-2xl bg-gradient-to-r from-[#8e2440] to-[#6a1a30] p-4 sm:p-5 text-white shadow-[0_14px_34px_-18px_rgb(92_21_40/0.8)] transition hover:-translate-y-0.5"
+                    className="group flex w-full max-w-full min-w-0 items-center gap-3 sm:gap-4 rounded-2xl bg-gradient-to-r from-[#8e2440] to-[#6a1a30] p-4 sm:p-5 text-white shadow-[0_14px_34px_-18px_rgb(92_21_40/0.8)] transition hover:-translate-y-0.5"
                   >
                     <span className="hidden sm:grid size-12 shrink-0 place-items-center rounded-xl bg-white/15">
                       <Smartphone className="size-6" />
@@ -1127,7 +1130,7 @@ export function ProAdminDashboard() {
                     type="button"
                     disabled={busy === 'join'}
                     onClick={() => void recoverJoinLink()}
-                    className="group flex w-full items-center gap-4 rounded-2xl bg-gradient-to-r from-[#8e2440] to-[#6a1a30] p-4 sm:p-5 text-left text-white shadow-[0_14px_34px_-18px_rgb(92_21_40/0.8)] transition hover:-translate-y-0.5 disabled:opacity-50"
+                    className="group flex w-full max-w-full min-w-0 items-center gap-3 sm:gap-4 rounded-2xl bg-gradient-to-r from-[#8e2440] to-[#6a1a30] p-4 sm:p-5 text-left text-white shadow-[0_14px_34px_-18px_rgb(92_21_40/0.8)] transition hover:-translate-y-0.5 disabled:opacity-50"
                   >
                     <span className="hidden sm:grid size-12 shrink-0 place-items-center rounded-xl bg-white/15">
                       <Link2 className="size-6" />
@@ -1257,7 +1260,7 @@ export function ProAdminDashboard() {
                 </Card>
               </div>
 
-              <div className="space-y-5 sm:space-y-6">
+              <div className="space-y-5 sm:space-y-6 min-w-0">
                 <Card title="Estado de la sesión" bodyClassName="p-4 sm:p-5">
                   <div className="flex h-3 rounded-full overflow-hidden bg-stone-100">
                     <ProSegment
@@ -2126,13 +2129,13 @@ function ProKpi({
   return (
     <Link
       to={to}
-      className="group block rounded-2xl bg-white border border-stone-200/70 p-4 sm:p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_30px_-18px_rgb(26_67_46/0.25)] transition hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_16px_34px_-18px_rgb(26_67_46/0.35)] active:scale-[0.99]"
+      className="group block min-w-0 max-w-full rounded-2xl bg-white border border-stone-200/70 p-3.5 sm:p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_30px_-18px_rgb(26_67_46/0.25)] transition hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_16px_34px_-18px_rgb(26_67_46/0.35)] active:scale-[0.99]"
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.12em] text-stone-500">
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <p className="min-w-0 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.1em] text-stone-500 truncate">
           {label}
         </p>
-        <span className={`grid size-8 sm:size-9 place-items-center rounded-xl ${tint}`}>
+        <span className={`grid size-8 sm:size-9 place-items-center rounded-xl shrink-0 ${tint}`}>
           <Icon className="size-4 sm:size-[18px]" />
         </span>
       </div>
@@ -2140,14 +2143,14 @@ function ProKpi({
         {value}
       </p>
       {bar != null ? (
-        <div className="mt-2">
+        <div className="mt-2 min-w-0">
           <div className="h-1.5 rounded-full bg-stone-100 overflow-hidden">
             <div className="h-full rounded-full bg-brand" style={{ width: `${bar}%` }} />
           </div>
-          <p className="mt-1.5 text-xs text-stone-500">{hint}</p>
+          <p className="mt-1.5 text-xs text-stone-500 break-words">{hint}</p>
         </div>
       ) : (
-        <p className="mt-1 text-xs text-stone-500">{hint}</p>
+        <p className="mt-1 text-xs text-stone-500 break-words">{hint}</p>
       )}
     </Link>
   )
@@ -2190,13 +2193,15 @@ function ProQuickLink({
   return (
     <Link
       to={to}
-      className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-[#faf9f6] transition-colors"
+      className="flex items-center gap-3 rounded-xl px-3 py-2.5 min-w-0 hover:bg-[#faf9f6] transition-colors"
     >
-      <span className={`grid size-9 place-items-center rounded-xl ${tint}`}>
+      <span className={`grid size-9 place-items-center rounded-xl shrink-0 ${tint}`}>
         <Icon className="size-4" />
       </span>
-      <span className="flex-1 text-sm font-bold text-stone-800">{label}</span>
-      <ChevronRight className="size-4 text-stone-300" />
+      <span className="flex-1 min-w-0 text-sm font-bold text-stone-800 leading-snug break-words">
+        {label}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-stone-300" />
     </Link>
   )
 }

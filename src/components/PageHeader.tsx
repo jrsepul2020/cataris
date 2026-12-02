@@ -62,17 +62,17 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-2xl bg-white border border-stone-200/70 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_30px_-18px_rgb(26_67_46/0.25)] ${className}`}
+      className={`min-w-0 max-w-full overflow-hidden rounded-2xl bg-white border border-stone-200/70 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_30px_-18px_rgb(26_67_46/0.25)] ${className}`}
     >
       {title && (
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-stone-100">
-          <h2 className="text-[13px] font-extrabold uppercase tracking-[0.12em] text-stone-500">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-stone-100 min-w-0">
+          <h2 className="min-w-0 flex-1 text-[12px] sm:text-[13px] font-extrabold uppercase tracking-[0.1em] text-stone-500 leading-snug">
             {title}
           </h2>
-          {action}
+          {action && <div className="shrink-0 max-w-[40%]">{action}</div>}
         </div>
       )}
-      <div className={bodyClassName}>{children}</div>
+      <div className={`min-w-0 ${bodyClassName}`}>{children}</div>
     </section>
   )
 }
