@@ -1,5 +1,37 @@
 -- Editar / añadir / quitar vinos de una cata PRO (máximo 5)
 
+alter table public.samples alter column code drop not null;
+
+create or replace function public.pro_new_sample_code()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_code text;
+  v_digits int;
+  v_min int;
+  v_span int;
+  v_attempt int;
+begin
+  for v_digits in 4..8 loop
+    v_min := (10 ^ (v_digits - 1))::int;
+    v_span := (9 * v_min)::int;
+    for v_attempt in 1..40 loop
+      v_code := (v_min + floor(random() * v_span)::int)::text;
+      if not exists (select 1 from public.samples where code = v_code) then
+        return v_code;
+      end if;
+    end loop;
+  end loop;
+  return replace(gen_random_uuid()::text, '-', '');
+end;
+$$;
+
+revoke all on function public.pro_new_sample_code() from public;
+grant execute on function public.pro_new_sample_code() to anon, authenticated;
+
 create or replace function public.pro_admin_update_tasting_wine(
   p_admin_token text,
   p_sample_id uuid,
@@ -167,9 +199,10 @@ begin
     raise exception 'WINE_LIMIT' using errcode = 'P0001';
   end if;
 
+  -- Ver migration_pro_edit_wines_code_fix.sql (código automático + code opcional)
   insert into public.samples (code, name, winery, category, variety, vintage, sort_order)
   values (
-    null,
+    public.pro_new_sample_code(),
     v_name,
     nullif(trim(coalesce(p_winery, '')), ''),
     nullif(trim(coalesce(p_category, '')), ''),
@@ -241,7 +274,7 @@ begin
 
   insert into public.samples (code, name, winery, category, variety, vintage, sort_order)
   values (
-    null,
+    public.pro_new_sample_code(),
     v_name,
     nullif(trim(coalesce(p_winery, '')), ''),
     nullif(trim(coalesce(p_category, '')), ''),
