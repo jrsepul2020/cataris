@@ -499,4 +499,4 @@ export type ProAdminSection =
   | 'notas'
   | 'clasificacion'
   | 'ruleta'
-  | 'qr'
+  | 'enlace'

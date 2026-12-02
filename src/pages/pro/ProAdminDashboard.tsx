@@ -16,7 +16,8 @@ import {
   Dices,
   Download,
   Maximize2,
-  QrCode as QrCodeIcon,
+  ExternalLink,
+  Smartphone,
   Trophy,
   Users,
   ChartColumn,
@@ -28,7 +29,6 @@ import {
 } from '../../data/amateurCriteria'
 import { BrandMark } from '../../components/BrandMark'
 import { DataRetentionNotice } from '../../components/DataRetentionNotice'
-import { QrCode } from '../../components/QrCode'
 import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection } from '../../lib/printReport'
 import {
@@ -97,10 +97,10 @@ const SECTIONS: Array<{
     Icon: Dices,
   },
   {
-    id: 'qr',
-    title: 'QR grande',
-    desc: 'Proyecta el enlace de grupo o resultados',
-    Icon: QrCodeIcon,
+    id: 'enlace',
+    title: 'Enlace móvil',
+    desc: 'Muestra el link grande en pantalla',
+    Icon: Smartphone,
   },
 ]
 
@@ -718,11 +718,11 @@ export function ProAdminDashboard() {
                   </button>
                 )}
                 <Link
-                  to={sectionPath('qr')}
+                  to={sectionPath('enlace')}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-bold text-stone-700"
                 >
-                  <QrCodeIcon className="size-4" />
-                  QR grande
+                  <Smartphone className="size-4" />
+                  Enlace móvil
                 </Link>
               </div>
             </section>
@@ -734,7 +734,7 @@ export function ProAdminDashboard() {
                     Enlace de grupo
                   </h2>
                   <p className="mt-1 text-xs text-stone-500">
-                    Un solo link estable: no se regenera para no romper WhatsApp ni el QR.
+                    Un solo link estable: no se regenera para no romper WhatsApp ni invitaciones.
                   </p>
                 </div>
                 {!joinUrl && !view.has_join_link && (
@@ -750,23 +750,37 @@ export function ProAdminDashboard() {
                 )}
               </div>
               {joinUrl ? (
-                <div className="flex gap-2 items-center">
-                  <code className="flex-1 min-w-0 truncate rounded-lg bg-stone-50 border border-stone-100 px-3 py-2 text-[11px] text-stone-600">
-                    {joinUrl}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => void copy(joinUrl, 'join')}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"
+                <div className="space-y-3">
+                  <a
+                    href={joinUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block break-all rounded-xl border-2 border-brand/20 bg-[#f7efe8] px-4 py-4 text-lg sm:text-xl font-black text-stone-900 leading-snug hover:text-brand"
                   >
-                    {copied === 'join' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                    Copiar
-                  </button>
+                    {joinUrl.replace(/^https?:\/\//i, '')}
+                  </a>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copy(joinUrl, 'join')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+                    >
+                      {copied === 'join' ? <Check className="size-4" /> : <Copy className="size-4" />}
+                      {copied === 'join' ? 'Copiado' : 'Copiar enlace'}
+                    </button>
+                    <Link
+                      to={sectionPath('enlace')}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-bold text-stone-700"
+                    >
+                      <Smartphone className="size-4" />
+                      Ver en grande
+                    </Link>
+                  </div>
                 </div>
               ) : (
                 <p className="text-xs text-stone-400">
                   {view.has_join_link
-                    ? 'El enlace de grupo ya existe (creado en otro dispositivo). Cópialo desde ese móvil o usa el QR si lo guardaste. No lo regeneramos para no invalidar invitaciones.'
+                    ? 'El enlace de grupo ya existe (creado en otro dispositivo). Cópialo desde ese móvil. No lo regeneramos para no invalidar invitaciones.'
                     : 'Aún no hay enlace de grupo. Créalo una sola vez y compártelo.'}
                 </p>
               )}
@@ -1080,16 +1094,16 @@ export function ProAdminDashboard() {
           </div>
         )}
 
-        {section === 'qr' && (
+        {section === 'enlace' && (
           <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-8 space-y-8">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-                  QR grande
+                  Enlace móvil
                 </h2>
-                <p className="mt-1 text-xs text-stone-500">
-                  Proyecta en sala para que entren con el móvil. Funciona también en el móvil
-                  (pantalla completa del navegador).
+                <p className="mt-1 text-sm text-stone-600">
+                  Enseña esta pantalla o copia el enlace a WhatsApp. Los catadores lo abren en el
+                  móvil y escriben su nombre.
                 </p>
               </div>
               <button
@@ -1102,50 +1116,40 @@ export function ProAdminDashboard() {
               </button>
             </div>
 
-            <div className="grid gap-10 sm:grid-cols-2 place-items-center">
-              {joinUrl || view.has_join_link ? (
-                <div className="text-center space-y-3">
-                  {joinUrl ? (
-                    <QrCode data={joinUrl} size={280} label="Unirse a la cata · toca para abrir" />
-                  ) : (
-                    <p className="text-sm text-stone-500 max-w-xs">
-                      El enlace de grupo existe en otro dispositivo. Ábrelo desde el móvil donde
-                      lo creaste para ver el QR (no se regenera para no romper invitaciones).
-                    </p>
-                  )}
-                  {joinUrl && (
-                    <button
-                      type="button"
-                      onClick={() => void copy(joinUrl, 'join')}
-                      className="text-xs font-bold text-brand hover:underline"
-                    >
-                      {copied === 'join' ? 'Copiado' : 'Copiar enlace de grupo'}
-                    </button>
-                  )}
-                </div>
+            <div className="space-y-6">
+              {joinUrl ? (
+                <BigLinkCard
+                  title="Unirse a la cata"
+                  url={joinUrl}
+                  copied={copied === 'join'}
+                  onCopy={() => void copy(joinUrl, 'join')}
+                />
+              ) : view.has_join_link ? (
+                <p className="text-center text-sm text-stone-500 max-w-lg mx-auto">
+                  El enlace de grupo existe en otro dispositivo. Ábrelo desde el móvil donde lo
+                  creaste (no se regenera para no romper invitaciones).
+                </p>
               ) : (
-                <p className="text-sm text-stone-500">Crea primero el enlace de grupo.</p>
+                <p className="text-center text-sm text-stone-500">
+                  Crea primero el enlace de grupo en el panel principal.
+                </p>
               )}
 
               {resultsUrl ? (
-                <div className="text-center space-y-3">
-                  <QrCode data={resultsUrl} size={280} label="Ver resultados" />
-                  <button
-                    type="button"
-                    onClick={() => void copy(resultsUrl, 'results')}
-                    className="text-xs font-bold text-brand hover:underline"
-                  >
-                    {copied === 'results' ? 'Copiado' : 'Copiar enlace de resultados'}
-                  </button>
-                </div>
+                <BigLinkCard
+                  title="Ver resultados"
+                  url={resultsUrl}
+                  copied={copied === 'results'}
+                  onCopy={() => void copy(resultsUrl, 'results')}
+                />
               ) : (
-                <div className="text-center space-y-3 max-w-xs">
+                <div className="text-center space-y-2">
                   <p className="text-sm text-stone-500">
                     Aún no hay enlace de resultados. Créalo en «Puntuaciones y notas».
                   </p>
                   <Link
                     to={sectionPath('notas')}
-                    className="inline-flex text-xs font-bold text-brand hover:underline"
+                    className="inline-flex text-sm font-bold text-brand hover:underline"
                   >
                     Ir a notas / resultados
                   </Link>
@@ -1158,6 +1162,55 @@ export function ProAdminDashboard() {
         <p className="text-center text-[11px] text-stone-400 tabular-nums pt-2">
           {appVersionLine()}
         </p>
+      </div>
+    </div>
+  )
+}
+
+function BigLinkCard({
+  title,
+  url,
+  copied,
+  onCopy,
+}: {
+  title: string
+  url: string
+  copied: boolean
+  onCopy: () => void
+}) {
+  const display = url.replace(/^https?:\/\//i, '')
+  return (
+    <div className="rounded-2xl border-2 border-brand/25 bg-[#f7efe8] px-4 py-8 sm:px-8 sm:py-10 space-y-6">
+      <div className="flex items-center justify-center gap-2 text-brand">
+        <Smartphone className="size-5" />
+        <p className="text-sm sm:text-base font-extrabold uppercase tracking-[0.18em]">{title}</p>
+      </div>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block text-center break-all text-2xl sm:text-3xl md:text-4xl font-black leading-snug text-stone-900 hover:text-brand"
+      >
+        {display}
+      </a>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={onCopy}
+          className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-extrabold text-white hover:brightness-110"
+        >
+          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+          {copied ? 'Copiado' : 'Copiar enlace'}
+        </button>
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-xl border-2 border-stone-300 bg-white px-5 py-3 text-sm font-extrabold text-stone-800 hover:border-stone-400"
+        >
+          <ExternalLink className="size-4" />
+          Abrir
+        </a>
       </div>
     </div>
   )

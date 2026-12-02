@@ -262,7 +262,7 @@ export function ProAdminCreate() {
             >
               <p className="font-black text-stone-900">Enlace compartido (recomendado)</p>
               <p className="mt-1 text-sm text-stone-500">
-                Un solo enlace para WhatsApp/QR. Cada móvil escribe su nombre al entrar.
+                Un solo enlace para WhatsApp. Cada móvil escribe su nombre al entrar.
                 Ideal para 20 profesionales sin crear 20 enlaces.
               </p>
             </button>
