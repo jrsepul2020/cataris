@@ -971,19 +971,19 @@ export function ProAdminDashboard() {
                   className="size-12 sm:size-14 shadow-lg ring-2 ring-white/25 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-lg sm:text-xl font-black tracking-tight leading-none truncate">
+                  <p className="text-lg sm:text-xl font-black tracking-tight leading-none">
                     {CATARIS_PROMO.product}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-brand-accent truncate">
-                    {view.name}
+                  <p className="mt-1 text-xs font-semibold text-brand-accent">
+                    {sectionMeta?.title ?? 'Sección'}
                   </p>
                 </div>
               </div>
               <div className="min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight break-words">
-                  {sectionMeta?.title ?? 'Sección'}
+                <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight break-words text-balance">
+                  {view.name}
                 </h1>
-                <p className="mt-1 text-sm text-brand-muted/90">
+                <p className="mt-1.5 text-sm text-brand-muted/90">
                   {view.status === 'open' ? 'Abierta' : 'Cerrada'}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
                   {live ? ' · en vivo' : ''}
@@ -1008,19 +1008,19 @@ export function ProAdminDashboard() {
                   className="size-16 sm:size-24 shadow-xl ring-2 ring-white/30 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-none">
+                  <p className="text-2xl sm:text-4xl font-black tracking-tight leading-none">
                     {CATARIS_PROMO.product}
-                  </h1>
+                  </p>
                   <p className="mt-1.5 text-sm sm:text-base font-semibold text-brand-accent leading-snug">
                     {CATARIS_PROMO.tagline}
                   </p>
                 </div>
               </div>
               <div className="min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold leading-snug break-words text-balance">
+                <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight break-words text-balance">
                   {view.name}
-                </p>
-                <p className="mt-1 text-sm text-brand-muted/90">
+                </h1>
+                <p className="mt-1.5 text-sm text-brand-muted/90">
                   {view.status === 'open' ? 'Abierta' : 'Cerrada'}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
                   {live ? ' · en vivo' : ''}
