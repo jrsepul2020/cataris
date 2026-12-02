@@ -157,9 +157,11 @@ declare
   v_tasting_id uuid;
   v_topic text;
 begin
-  v_tasting_id := coalesce(NEW.tasting_id, OLD.tasting_id);
-  if v_tasting_id is null and TG_TABLE_NAME = 'pro_tastings' then
+  -- pro_tastings usa "id"; el resto usa "tasting_id"
+  if TG_TABLE_NAME = 'pro_tastings' then
     v_tasting_id := coalesce(NEW.id, OLD.id);
+  else
+    v_tasting_id := coalesce(NEW.tasting_id, OLD.tasting_id);
   end if;
   if v_tasting_id is null then
     return coalesce(NEW, OLD);

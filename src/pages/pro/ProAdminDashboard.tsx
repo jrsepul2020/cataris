@@ -90,13 +90,13 @@ const SECTIONS: Array<{
 }> = [
   {
     id: 'catadores',
-    title: 'Catadores y enlaces',
+    title: 'Catadores apuntados',
     desc: 'Gestionar participantes y WhatsApp',
     Icon: Users,
   },
   {
     id: 'vinos',
-    title: 'Vinos de la cata',
+    title: 'Vinos en cata',
     desc: `Editar o añadir (máx. ${PRO_MAX_WINES})`,
     Icon: Wine,
   },
@@ -126,7 +126,7 @@ const SECTIONS: Array<{
   },
   {
     id: 'ruleta',
-    title: 'Ruleta de la suerte',
+    title: 'Ruleta / Sorteo vinos',
     desc: 'Sortea una botella entre asistentes',
     Icon: Dices,
   },
@@ -1094,7 +1094,7 @@ export function ProAdminDashboard() {
                 to={sectionPath('vinos')}
                 icon={Grape}
                 tint="bg-[#f1eafa] text-[#6b3fa0]"
-                label="Vinos"
+                label="Vinos en cata"
                 value={view.wines.length}
                 hint={`máx. ${PRO_MAX_WINES}`}
               />
@@ -1225,7 +1225,7 @@ export function ProAdminDashboard() {
                 </Card>
 
                 <Card
-                  title="Vinos de la cata"
+                  title="Vinos en cata"
                   action={
                     <Link
                       to={sectionPath('vinos')}
@@ -1384,13 +1384,13 @@ export function ProAdminDashboard() {
                     to={sectionPath('catadores')}
                     icon={Users}
                     tint="bg-[#f1eafa] text-[#6b3fa0]"
-                    label="Catadores"
+                    label="Catadores apuntados"
                   />
                   <ProQuickLink
                     to={sectionPath('vinos')}
                     icon={Wine}
                     tint="bg-brand-soft text-brand"
-                    label="Vinos"
+                    label="Vinos en cata"
                   />
                   <ProQuickLink
                     to={sectionPath('clasificacion')}
@@ -1402,7 +1402,7 @@ export function ProAdminDashboard() {
                     to={sectionPath('ruleta')}
                     icon={Dices}
                     tint="bg-[#eef6ea] text-[#3d6b2f]"
-                    label="Ruleta"
+                    label="Ruleta / Sorteo vinos"
                   />
                   <ProQuickLink
                     to={sectionPath('comparativa')}
@@ -1456,7 +1456,7 @@ export function ProAdminDashboard() {
             <div className="px-5 py-4 border-b border-stone-100 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-                  Vinos de la cata
+                  Vinos en cata
                 </h2>
                 <p className="mt-1 text-xs text-stone-500">
                   {view.wines.length}/{PRO_MAX_WINES} · ficha tranquilo o espumoso según el tipo
@@ -1590,7 +1590,7 @@ export function ProAdminDashboard() {
           <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-stone-100 space-y-3">
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-                Catadores y enlaces
+                Catadores apuntados
               </h2>
               {view.status === 'open' && (
                 <div className="flex gap-2">
