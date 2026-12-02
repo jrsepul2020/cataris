@@ -48,6 +48,7 @@ import { QrCode } from '../../components/QrCode'
 import { getOrgPin } from '../../lib/orgPin'
 import { enterProjection } from '../../lib/printReport'
 import {
+  adminInformeLink,
   adminInformePath,
   adminLink,
   adminPath,
@@ -692,13 +693,14 @@ export function ProAdminDashboard() {
     }
   }
 
-  const informeHref = auth
-    ? adminInformePath(
-        auth.kind === 'token'
-          ? { kind: 'token', adminToken: auth.adminToken }
-          : { kind: 'pin', tastingId: auth.tastingId },
-      )
-    : null
+  const informeAuth =
+    auth?.kind === 'token'
+      ? { kind: 'token' as const, adminToken: auth.adminToken }
+      : auth?.kind === 'pin'
+        ? { kind: 'pin' as const, tastingId: auth.tastingId }
+        : null
+  const informeHref = informeAuth ? adminInformePath(informeAuth) : null
+  const informeUrl = informeAuth ? adminInformeLink(informeAuth) : null
 
   function summaryText() {
     if (!view) return ''
@@ -944,6 +946,57 @@ export function ProAdminDashboard() {
                   Enlace móvil
                 </Link>
               </div>
+
+              {informeHref && informeUrl && (
+                <div className="mt-2 rounded-2xl border border-brand/20 bg-[#f7efe8] p-4 sm:p-5">
+                  <div className="grid gap-4 sm:grid-cols-[auto_1fr] items-start">
+                    <QrCode
+                      data={informeUrl}
+                      size={148}
+                      label="Escanear informe"
+                    />
+                    <div className="min-w-0 space-y-3">
+                      <div>
+                        <p className="text-sm font-extrabold uppercase tracking-wider text-brand">
+                          Estudio organoléptico
+                        </p>
+                        <p className="mt-1 text-xs text-stone-600">
+                          Mismo enlace del informe: ábrelo, cópialo o enséñalo con el QR.
+                        </p>
+                      </div>
+                      <a
+                        href={informeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block break-all text-sm font-bold text-stone-800 hover:text-brand"
+                      >
+                        {informeUrl.replace(/^https?:\/\//i, '')}
+                      </a>
+                      <div className="flex flex-wrap gap-2">
+                        <Link
+                          to={informeHref}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2.5 text-xs font-extrabold text-white"
+                        >
+                          <ExternalLink className="size-3.5" />
+                          Ver informe
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => void copy(informeUrl, 'informe')}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-xs font-extrabold text-stone-800"
+                        >
+                          {copied === 'informe' ? (
+                            <Check className="size-3.5" />
+                          ) : (
+                            <Copy className="size-3.5" />
+                          )}
+                          {copied === 'informe' ? 'Copiado' : 'Copiar enlace'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-4">
@@ -1361,18 +1414,41 @@ export function ProAdminDashboard() {
                 Genera un enlace para enviar a los participantes con clasificación y notas.
               </p>
               {resultsUrl && (
-                <div className="flex gap-2 items-center">
-                  <code className="flex-1 min-w-0 truncate rounded-lg bg-stone-50 border border-stone-100 px-3 py-2 text-[11px] text-stone-600">
-                    {resultsUrl}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => void copy(resultsUrl, 'results')}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"
-                  >
-                    {copied === 'results' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                    Copiar
-                  </button>
+                <div className="grid gap-3 sm:grid-cols-[auto_1fr] items-start rounded-xl border border-stone-100 bg-stone-50/80 p-3">
+                  <QrCode data={resultsUrl} size={120} label="Resultados" />
+                  <div className="min-w-0 space-y-2">
+                    <a
+                      href={resultsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block break-all text-xs font-semibold text-stone-700 hover:text-brand"
+                    >
+                      {resultsUrl.replace(/^https?:\/\//i, '')}
+                    </a>
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        href={resultsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-2 text-xs font-bold text-white"
+                      >
+                        <ExternalLink className="size-3.5" />
+                        Ver
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => void copy(resultsUrl, 'results')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700"
+                      >
+                        {copied === 'results' ? (
+                          <Check className="size-3.5" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                        Copiar
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -1540,12 +1616,17 @@ export function ProAdminDashboard() {
             )}
 
             {resultsUrl ? (
-              <BigLinkCard
-                title="Ver resultados"
-                url={resultsUrl}
-                copied={copied === 'results'}
-                onCopy={() => void copy(resultsUrl, 'results')}
-              />
+              <div className="space-y-5">
+                <div className="flex justify-center">
+                  <QrCode data={resultsUrl} size={220} label="Escanear para ver resultados" />
+                </div>
+                <BigLinkCard
+                  title="Ver resultados"
+                  url={resultsUrl}
+                  copied={copied === 'results'}
+                  onCopy={() => void copy(resultsUrl, 'results')}
+                />
+              </div>
             ) : (
               <div className="text-center space-y-2 pt-2">
                 <p className="text-sm text-stone-500">

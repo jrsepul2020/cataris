@@ -581,6 +581,14 @@ export function adminInformePath(auth: {
   return `/pro/gestion/${auth.tastingId}/informe`
 }
 
+export function adminInformeLink(auth: {
+  kind: 'token' | 'pin'
+  adminToken?: string
+  tastingId?: string
+}): string {
+  return `${appOrigin()}${adminInformePath(auth)}`
+}
+
 export function tasterInformePath(token: string): string {
   return `/cata/${token}/informe`
 }
