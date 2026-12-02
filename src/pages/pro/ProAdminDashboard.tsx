@@ -9,11 +9,16 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  ArrowRight,
+  Award,
   Ban,
   Check,
+  ChevronRight,
   ClipboardList,
   Copy,
+  Grape,
   Link2,
+  ListChecks,
   Lock,
   Unlock,
   Plus,
@@ -32,12 +37,16 @@ import {
   ChartColumn,
   Wine,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import {
+  medalLabel,
   SHEET_KIND_CATEGORY,
   SHEET_KIND_LABEL,
   sheetKindFromCategory,
 } from '../../data/criteria'
-import type { WineSheetKind } from '../../types'
+import type { Medal, WineSheetKind } from '../../types'
+import { MEDAL_STYLE } from '../../components/Chips'
+import { Card } from '../../components/PageHeader'
 import {
   AMATEUR_TAGS,
   type AmateurTagId,
@@ -401,6 +410,79 @@ export function ProAdminDashboard() {
         .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0)),
     [amateurMatrix],
   )
+
+  const homeStats = useMemo(() => {
+    if (!view) {
+      return {
+        avgLabel: '—' as string,
+        best: null as number | null,
+        recent: [] as Array<{
+          key: string
+          wine: string
+          taster: string
+          total: number
+          mode: TasterMode | null
+          medal: string | null
+          updatedAt: string | null
+        }>,
+        medals: {
+          gran_oro: 0,
+          oro: 0,
+          plata: 0,
+          sin_medalla: 0,
+        } as Record<'gran_oro' | 'oro' | 'plata' | 'sin_medalla', number>,
+        medalTotal: 0,
+      }
+    }
+    const completed = view.scores.filter((s) => s.completed)
+    const avg =
+      completed.length > 0
+        ? Math.round(
+            (completed.reduce((a, s) => a + s.total, 0) / completed.length) * 10,
+          ) / 10
+        : null
+    const best =
+      completed.length > 0
+        ? completed.reduce((m, s) => (s.total > m ? s.total : m), 0)
+        : null
+    const medals = { gran_oro: 0, oro: 0, plata: 0, sin_medalla: 0 }
+    let medalTotal = 0
+    for (const s of completed) {
+      const p = view.participants.find((x) => x.id === s.participant_id)
+      if (p?.taster_mode !== 'pro') continue
+      const m = (s.medal as Medal | null) ?? 'sin_medalla'
+      if (m === 'gran_oro' || m === 'oro' || m === 'plata' || m === 'sin_medalla') {
+        medals[m] += 1
+        medalTotal += 1
+      }
+    }
+    const recent = [...completed]
+      .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+      .slice(0, 6)
+      .map((s) => {
+        const p = view.participants.find((x) => x.id === s.participant_id)
+        const w = view.wines.find((x) => x.sample_id === s.sample_id)
+        return {
+          key: `${s.participant_id}-${s.sample_id}`,
+          wine: w ? wineLabel(w) : 'Vino',
+          taster: p?.display_name ?? 'Catador',
+          total: s.total,
+          mode: p?.taster_mode ?? null,
+          medal: s.medal,
+          updatedAt: s.updated_at ?? null,
+        }
+      })
+    return {
+      avgLabel:
+        avg == null
+          ? '—'
+          : avg.toLocaleString('es-ES', { maximumFractionDigits: 1 }),
+      best,
+      recent,
+      medals,
+      medalTotal,
+    }
+  }, [view])
   async function copy(text: string, key: string): Promise<boolean> {
     // Tras un window.confirm el documento puede no tener foco y clipboard falla.
     try {
@@ -868,12 +950,20 @@ export function ProAdminDashboard() {
     auth?.kind === 'token' ? adminLink(auth.adminToken) : shareAdminUrl || null
   const sectionMeta = section ? SECTIONS.find((s) => s.id === section) : null
 
+  const activeCount = view.participants.filter((p) => !p.revoked).length
+  const todayLabel = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date())
+
   return (
     <div className="min-h-full bg-[#f4f3ef]">
-      <header className="bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-14">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex items-start gap-3 min-w-0">
+      <header className="relative overflow-hidden bg-gradient-to-br from-brand-light via-brand to-brand-dark text-white">
+        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/[0.04]" />
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-16 sm:pt-8 sm:pb-20">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
               {section ? (
                 <Link
                   to={basePath}
@@ -891,72 +981,53 @@ export function ProAdminDashboard() {
                   <ArrowLeft className="size-5" />
                 </Link>
               ) : null}
-              <BrandMark className="size-12 shadow-md ring-2 ring-white/20" />
+              <BrandMark className="size-11 shadow-md ring-2 ring-white/20 shrink-0" />
               <div className="min-w-0">
                 <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
                   {sectionMeta
                     ? `CATARIS PRO · ${sectionMeta.title}`
-                    : 'CATARIS PRO · Dashboard'}
+                    : 'CATARIS PRO · Panel de cata'}
                 </p>
-                <h1 className="mt-1 text-2xl sm:text-3xl font-black truncate">{view.name}</h1>
-                <p className="mt-1 text-sm text-brand-muted">
-                  {view.status === 'open' ? 'Cata abierta' : 'Cata cerrada'}
+                <h1 className="mt-1 text-2xl sm:text-4xl font-black tracking-tight truncate">
+                  {view.name}
+                </h1>
+                <p className="mt-1.5 text-sm text-brand-muted/90">
+                  {todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}
+                  {` · ${view.status === 'open' ? 'Abierta' : 'Cerrada'}`}
                   {` · ${tastingKindLabel(view.tasting_kind)}`}
-                  {view.closed_at &&
-                    ` · ${new Date(view.closed_at).toLocaleString('es-ES')}`}
+                  {live ? ' · en vivo' : ''}
                 </p>
-                <p className="mt-1 text-[11px] font-semibold text-white/70 tabular-nums">
+                <p className="mt-1 text-[11px] font-semibold text-white/65 tabular-nums">
                   {appVersionLine()}
                   {lastUpdatedAt
-                    ? ` · datos ${new Date(lastUpdatedAt).toLocaleTimeString('es-ES', {
+                    ? ` · ${new Date(lastUpdatedAt).toLocaleTimeString('es-ES', {
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit',
                       })}`
                     : ''}
-                  {live ? ' · en vivo' : ''}
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {!section && (
+                <Link
+                  to={sectionPath('enlace')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand shadow-lg shadow-black/15 hover:bg-brand-soft transition"
+                >
+                  <Smartphone className="size-4" />
+                  Enlace móvil
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => void load({ silent: true })}
                 disabled={refreshing}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-brand hover:bg-white/90 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2.5 text-xs font-bold hover:bg-white/25 disabled:opacity-50"
               >
                 <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                Actualizar datos de cata
+                Actualizar
               </button>
-              {informeHref && (
-                <Link
-                  to={informeHref}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-extrabold hover:bg-white/25"
-                >
-                  <Download className="size-3.5" />
-                  Descargar informe de cata
-                </Link>
-              )}
-              {adminShare ? (
-                <button
-                  type="button"
-                  onClick={() => void copy(adminShare, 'admin')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25"
-                >
-                  {copied === 'admin' ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                  Copiar enlace admin
-                </button>
-              ) : isSuperAdmin ? (
-                <button
-                  type="button"
-                  disabled={busy === 'admin-link'}
-                  onClick={() => void regenerateAdminLink()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25"
-                >
-                  <Link2 className="size-3.5" />
-                  Generar enlace admin
-                </button>
-              ) : null}
               {view.status === 'open' ? (
                 <button
                   type="button"
@@ -965,7 +1036,7 @@ export function ProAdminDashboard() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
                 >
                   <Lock className="size-4" />
-                  Cerrar cata
+                  Cerrar
                 </button>
               ) : (
                 <button
@@ -975,7 +1046,7 @@ export function ProAdminDashboard() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-3.5 py-2.5 text-sm font-extrabold hover:brightness-110 disabled:opacity-40"
                 >
                   <Unlock className="size-4" />
-                  Abrir cata
+                  Abrir
                 </button>
               )}
             </div>
@@ -983,296 +1054,364 @@ export function ProAdminDashboard() {
         </div>
       </header>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5">
+      <div className="relative max-w-6xl mx-auto px-3 sm:px-8 -mt-10 sm:-mt-12 pb-12 space-y-5 sm:space-y-6">
         <DataRetentionNotice variant="admin" downloadHref={informeHref} />
 
         {!section && (
           <>
-            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {SECTIONS.map(({ id, title, desc, Icon }) => (
-                <Link
-                  key={id}
-                  to={sectionPath(id)}
-                  className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-sm hover:border-stone-300 transition"
-                >
-                  <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
-                    <Icon className="size-5" />
-                  </span>
-                  <h3 className="mt-3 font-black text-stone-900">{title}</h3>
-                  <p className="mt-1 text-sm text-stone-500">{desc}</p>
-                </Link>
-              ))}
-            </section>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <ProKpi
+                to={sectionPath('vinos')}
+                icon={Grape}
+                tint="bg-[#f1eafa] text-[#6b3fa0]"
+                label="Vinos"
+                value={view.wines.length}
+                hint={`máx. ${PRO_MAX_WINES}`}
+              />
+              <ProKpi
+                to={sectionPath('notas')}
+                icon={ListChecks}
+                tint="bg-brand-soft text-brand"
+                label="Completadas"
+                value={progress.completedScores}
+                hint={`${progress.pct}% de la sesión`}
+                bar={progress.pct}
+              />
+              <ProKpi
+                to={sectionPath('catadores')}
+                icon={Users}
+                tint="bg-[#fff1dc] text-[#b0650d]"
+                label="Catadores"
+                value={activeCount}
+                hint={`${progress.pending.length} sin empezar · ${progress.partial.length} en curso`}
+              />
+              <ProKpi
+                to={sectionPath('clasificacion')}
+                icon={Award}
+                tint="bg-[#fbe7ec] text-[#8e2440]"
+                label="Media"
+                value={homeStats.avgLabel}
+                hint={
+                  homeStats.best != null
+                    ? `máxima ${homeStats.best}`
+                    : 'sin fichas completas'
+                }
+              />
+            </div>
 
-            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-3">
-              <div className="flex flex-wrap gap-2">
-                {informeHref && (
+            <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
+              <div className="lg:col-span-2 space-y-5 sm:space-y-6">
+                {joinUrl ? (
                   <Link
-                    to={informeHref}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
+                    to={sectionPath('enlace')}
+                    className="group flex items-center gap-4 rounded-2xl bg-gradient-to-r from-[#8e2440] to-[#6a1a30] p-4 sm:p-5 text-white shadow-[0_14px_34px_-18px_rgb(92_21_40/0.8)] transition hover:-translate-y-0.5"
                   >
-                    <Download className="size-4" />
-                    Descargar informe de cata
-                  </Link>
-                )}
-                {view.status === 'open' ? (
-                  <button
-                    type="button"
-                    onClick={() => void closeTasting()}
-                    disabled={busy === 'close'}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#8e2440] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
-                  >
-                    <Lock className="size-4" />
-                    Cerrar cata
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void reopenTasting()}
-                    disabled={busy === 'reopen'}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f9d5c] px-4 py-2.5 text-sm font-extrabold text-white hover:brightness-110 disabled:opacity-40"
-                  >
-                    <Unlock className="size-4" />
-                    Abrir cata
-                  </button>
-                )}
-                <Link
-                  to={sectionPath('enlace')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-bold text-stone-700"
-                >
-                  <Smartphone className="size-4" />
-                  Enlace móvil
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void load({ silent: true })}
-                  disabled={refreshing}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-bold text-stone-700 disabled:opacity-50"
-                >
-                  <RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} />
-                  Actualizar datos de cata
-                </button>
-              </div>
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-                Checklist de fin de cata
-              </h2>
-              <ul className="space-y-2 text-sm">
-                <CheckItem
-                  done={progress.pct === 100 && progress.maxScores > 0}
-                  label={`Fichas completadas (${progress.pct}%)`}
-                />
-                <CheckItem
-                  done={view.status === 'closed'}
-                  label={
-                    view.status === 'closed'
-                      ? 'Cata cerrada (puedes reabrirla arriba)'
-                      : 'Cerrar cata cuando terminen'
-                  }
-                />
-                <li className="flex items-start gap-2 text-stone-700">
-                  <Circle className="size-4 mt-0.5 text-stone-300 shrink-0" />
-                  <span>
-                    Ruleta (opcional) ·{' '}
-                    <Link to={sectionPath('ruleta')} className="font-bold text-brand hover:underline">
-                      Abrir ruleta
-                    </Link>
-                  </span>
-                </li>
-                <li className="flex items-start gap-2 text-stone-700">
-                  <Circle className="size-4 mt-0.5 text-stone-300 shrink-0" />
-                  <span>
-                    Descargar informe ·{' '}
-                    {auth ? (
-                      <Link
-                        to={adminInformePath(
-                          auth.kind === 'token'
-                            ? { kind: 'token', adminToken: auth.adminToken }
-                            : { kind: 'pin', tastingId: auth.tastingId },
-                        )}
-                        className="font-bold text-brand hover:underline"
-                      >
-                        Abrir informe PDF
-                      </Link>
-                    ) : null}
-                    <span className="text-stone-400"> · envíalo tú por WhatsApp</span>
-                  </span>
-                </li>
-              </ul>
-
-              {informeHref && informeUrl && (
-                <div className="mt-2 rounded-2xl border border-brand/20 bg-[#f7efe8] p-4 sm:p-5">
-                  <div className="grid gap-4 sm:grid-cols-[auto_1fr] items-start">
-                    <QrCode
-                      data={informeUrl}
-                      size={148}
-                      label="Escanear informe"
-                    />
-                    <div className="min-w-0 space-y-3">
-                      <div>
-                        <p className="text-sm font-extrabold uppercase tracking-wider text-brand">
-                          Estudio organoléptico
-                        </p>
-                        <p className="mt-1 text-xs text-stone-600">
-                          Mismo enlace del informe: ábrelo, cópialo o enséñalo con el QR.
-                        </p>
-                      </div>
-                      <a
-                        href={informeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block break-all text-sm font-bold text-stone-800 hover:text-brand"
-                      >
-                        {informeUrl.replace(/^https?:\/\//i, '')}
-                      </a>
-                      <div className="flex flex-wrap gap-2">
-                        <Link
-                          to={informeHref}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2.5 text-xs font-extrabold text-white"
-                        >
-                          <ExternalLink className="size-3.5" />
-                          Ver informe
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => void copy(informeUrl, 'informe')}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-xs font-extrabold text-stone-800"
-                        >
-                          {copied === 'informe' ? (
-                            <Check className="size-3.5" />
-                          ) : (
-                            <Copy className="size-3.5" />
-                          )}
-                          {copied === 'informe' ? 'Copiado' : 'Copiar enlace'}
-                        </button>
-                      </div>
+                    <span className="hidden sm:grid size-12 shrink-0 place-items-center rounded-xl bg-white/15">
+                      <Smartphone className="size-6" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f7c9d4]">
+                        Enlace de grupo · QR listo
+                      </p>
+                      <p className="mt-0.5 text-lg sm:text-xl font-black truncate">
+                        Mostrar enlace móvil
+                      </p>
+                      <p className="text-sm text-[#f7c9d4] truncate">
+                        {joinUrl.replace(/^https?:\/\//i, '')}
+                      </p>
                     </div>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-                    Enlace de grupo
-                  </h2>
-                  <p className="mt-1 text-xs text-stone-500">
-                    Comparte el enlace o el QR. Puedes recuperarlo en cualquier dispositivo sin
-                    invalidarlo. Regenerar solo si hace falta (invalida el anterior).
-                  </p>
-                </div>
-                {!joinUrl && (
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-[#8e2440] transition group-hover:translate-x-0.5">
+                      <ArrowRight className="size-5" />
+                    </span>
+                  </Link>
+                ) : (
                   <button
                     type="button"
                     disabled={busy === 'join'}
                     onClick={() => void recoverJoinLink()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                    className="group flex w-full items-center gap-4 rounded-2xl bg-gradient-to-r from-[#8e2440] to-[#6a1a30] p-4 sm:p-5 text-left text-white shadow-[0_14px_34px_-18px_rgb(92_21_40/0.8)] transition hover:-translate-y-0.5 disabled:opacity-50"
                   >
-                    <Link2 className="size-3.5" />
-                    {view.has_join_link ? 'Mostrar enlace + QR' : 'Crear enlace de grupo'}
+                    <span className="hidden sm:grid size-12 shrink-0 place-items-center rounded-xl bg-white/15">
+                      <Link2 className="size-6" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f7c9d4]">
+                        {view.has_join_link ? 'Recuperar enlace' : 'Crear enlace de grupo'}
+                      </p>
+                      <p className="mt-0.5 text-lg sm:text-xl font-black">
+                        {view.has_join_link
+                          ? 'Mostrar enlace + QR'
+                          : 'Comparte el acceso con catadores'}
+                      </p>
+                      <p className="text-sm text-[#f7c9d4]">
+                        Sin invalidar el enlace si ya existe en el servidor
+                      </p>
+                    </div>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-[#8e2440]">
+                      <ArrowRight className="size-5" />
+                    </span>
                   </button>
                 )}
-              </div>
-              {joinUrl ? (
-                <div className="grid gap-4 sm:grid-cols-[auto_1fr] items-start">
-                  <QrCode data={joinUrl} size={168} label="Escanear para unirse" />
-                  <div className="space-y-3 min-w-0">
-                    <a
-                      href={joinUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block break-all rounded-xl border-2 border-brand/20 bg-[#f7efe8] px-4 py-4 text-base sm:text-lg font-black text-stone-900 leading-snug hover:text-brand"
+
+                <Card
+                  title="Últimas puntuaciones"
+                  action={
+                    <Link
+                      to={sectionPath('notas')}
+                      className="text-sm font-bold text-brand hover:underline"
                     >
-                      {joinUrl.replace(/^https?:\/\//i, '')}
-                    </a>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void copy(joinUrl, 'join')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
-                      >
-                        {copied === 'join' ? <Check className="size-4" /> : <Copy className="size-4" />}
-                        {copied === 'join' ? 'Copiado' : 'Copiar enlace'}
-                      </button>
-                      <Link
-                        to={sectionPath('enlace')}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-bold text-stone-700"
-                      >
-                        <Smartphone className="size-4" />
-                        Ver en grande
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={busy === 'join'}
-                        onClick={() => void createOrRegenerateJoin(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-900 disabled:opacity-40"
-                      >
-                        <RefreshCw className="size-3.5" />
-                        Invalidar y crear otro
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2 text-sm text-stone-500">
-                  <p>
-                    {view.has_join_link
-                      ? joinRecoverable
-                        ? 'El enlace existe en el servidor. Pulsa «Mostrar enlace + QR» para verlo aquí sin cambiarlo.'
-                        : 'Hay un enlace antiguo (antes del cambio) que no se puede recuperar. Si alguien aún lo usa, no lo regeneres.'
-                      : 'Aún no hay enlace de grupo. Créalo y compártelo por WhatsApp o con el QR.'}
-                  </p>
-                  {view.has_join_link && !joinRecoverable && (
-                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
-                      Regenerar invalida el WhatsApp/QR antiguos. Quien ya entró a catar no pierde su
-                      ficha; quien aún no haya entrado necesitará el enlace nuevo.
+                      Ver todas
+                    </Link>
+                  }
+                >
+                  {homeStats.recent.length === 0 ? (
+                    <p className="px-5 py-8 text-center text-sm text-stone-500">
+                      Todavía no hay fichas completadas.
                     </p>
+                  ) : (
+                    <ul className="divide-y divide-stone-100">
+                      {homeStats.recent.map((r) => (
+                        <li key={r.key}>
+                          <Link
+                            to={sectionPath('notas')}
+                            className="flex items-center gap-3 px-4 sm:px-5 py-3 hover:bg-[#faf9f6] transition-colors"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-stone-900 truncate">{r.wine}</p>
+                              <p className="text-xs text-stone-500 truncate">
+                                {r.taster}
+                                {r.mode ? ` · ${modeLabel(r.mode)}` : ''}
+                              </p>
+                            </div>
+                            <span className="text-xl font-black tabular-nums text-[#b33a2e]">
+                              {r.total}
+                            </span>
+                            <ChevronRight className="size-4 shrink-0 text-stone-300" />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                </div>
-              )}
-            </section>
+                </Card>
 
-            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 sm:p-6">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-                Evolución de la cata
-              </h2>
-              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Progreso" value={`${progress.pct}%`} hint={`${progress.completedScores}/${progress.maxScores} fichas`} />
-                <Stat label="Han terminado" value={String(progress.done.length)} hint="todas las muestras" />
-                <Stat label="En curso" value={String(progress.partial.length)} hint="con alguna ficha" />
-                <Stat label="Pendientes" value={String(progress.pending.length)} hint="aún sin puntuar" />
+                <Card
+                  title="Vinos de la cata"
+                  action={
+                    <Link
+                      to={sectionPath('vinos')}
+                      className="text-sm font-bold text-brand hover:underline"
+                    >
+                      Editar
+                    </Link>
+                  }
+                >
+                  {view.wines.length === 0 ? (
+                    <p className="px-5 py-8 text-center text-sm text-stone-500">
+                      No hay vinos. Añade hasta {PRO_MAX_WINES}.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-stone-100">
+                      {[...view.wines]
+                        .sort((a, b) => a.sort_order - b.sort_order)
+                        .map((w) => {
+                          const proAvg = proRanking.find((r) => r.wine.sample_id === w.sample_id)
+                          const amAvg = amateurRanking.find(
+                            (r) => r.wine.sample_id === w.sample_id,
+                          )
+                          return (
+                            <li key={w.sample_id}>
+                              <Link
+                                to={sectionPath('vinos')}
+                                className="flex items-center gap-3 px-4 sm:px-5 py-3 hover:bg-[#faf9f6] transition-colors"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-bold text-stone-900 truncate">
+                                    {w.sort_order}. {wineLabel(w)}
+                                  </p>
+                                  <p className="text-xs text-stone-500 truncate">
+                                    {SHEET_KIND_LABEL[sheetKindFromCategory(w.category)]}
+                                    {w.winery ? ` · ${w.winery}` : ''}
+                                  </p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  {proAvg?.avg != null && (
+                                    <p className="text-sm font-black tabular-nums text-[#b33a2e]">
+                                      {proAvg.avg}
+                                      <span className="text-[10px] font-bold text-stone-400">
+                                        {' '}
+                                        pro
+                                      </span>
+                                    </p>
+                                  )}
+                                  {amAvg?.avg != null && (
+                                    <p className="text-xs font-bold tabular-nums text-stone-500">
+                                      {amAvg.avg} party
+                                    </p>
+                                  )}
+                                </div>
+                                <ChevronRight className="size-4 shrink-0 text-stone-300" />
+                              </Link>
+                            </li>
+                          )
+                        })}
+                    </ul>
+                  )}
+                </Card>
               </div>
-              <div className="mt-4 h-2.5 rounded-full bg-stone-100 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-brand transition-all"
-                  style={{ width: `${progress.pct}%` }}
-                />
-              </div>
-              <div className="mt-5 grid gap-4 sm:grid-cols-3 text-sm">
-                <PeopleList title="Completados" people={progress.done} empty="Nadie ha terminado aún" tone="done" view={view} />
-                <PeopleList title="En curso" people={progress.partial} empty="Nadie en curso" tone="partial" view={view} />
-                <PeopleList title="Faltan por catar" people={progress.pending} empty="Todos han empezado" tone="pending" view={view} />
-              </div>
-            </section>
 
-            <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-                  Vinos de la cata
-                </h2>
-                <p className="mt-1 text-sm text-stone-600">
-                  {view.wines.length}/{PRO_MAX_WINES} vinos · edita datos o añade hasta el máximo
-                </p>
+              <div className="space-y-5 sm:space-y-6">
+                <Card title="Estado de la sesión" bodyClassName="p-4 sm:p-5">
+                  <div className="flex h-3 rounded-full overflow-hidden bg-stone-100">
+                    <ProSegment
+                      n={progress.done.length}
+                      of={activeCount}
+                      className="bg-brand"
+                    />
+                    <ProSegment
+                      n={progress.partial.length}
+                      of={activeCount}
+                      className="bg-[#f0a43a]"
+                    />
+                  </div>
+                  <ul className="mt-3 space-y-1 text-sm">
+                    <ProLegend
+                      color="bg-brand"
+                      label="Completados"
+                      value={progress.done.length}
+                    />
+                    <ProLegend
+                      color="bg-[#f0a43a]"
+                      label="En curso"
+                      value={progress.partial.length}
+                    />
+                    <ProLegend
+                      color="bg-stone-200"
+                      label="Sin empezar"
+                      value={progress.pending.length}
+                    />
+                  </ul>
+                  <div className="mt-4 space-y-1.5 text-sm">
+                    <CheckItem
+                      done={progress.pct === 100 && progress.maxScores > 0}
+                      label={`Fichas ${progress.pct}%`}
+                    />
+                    <CheckItem
+                      done={view.status === 'closed'}
+                      label={view.status === 'closed' ? 'Cata cerrada' : 'Pendiente de cerrar'}
+                    />
+                  </div>
+                </Card>
+
+                {homeStats.medalTotal > 0 && (
+                  <Card title="Medallas (pro)" bodyClassName="p-4 sm:p-5 space-y-3">
+                    {(['gran_oro', 'oro', 'plata', 'sin_medalla'] as const).map((m) => {
+                      const n = homeStats.medals[m]
+                      const w = homeStats.medalTotal
+                        ? (n / homeStats.medalTotal) * 100
+                        : 0
+                      return (
+                        <div key={m} className="flex items-center gap-3 text-sm">
+                          <span className="w-24 shrink-0 font-semibold text-stone-600">
+                            {medalLabel(m)}
+                          </span>
+                          <div className="flex-1 h-2 rounded-full bg-stone-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${MEDAL_STYLE[m].bar}`}
+                              style={{ width: `${w}%` }}
+                            />
+                          </div>
+                          <span className="w-5 text-right font-bold tabular-nums text-stone-800">
+                            {n}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </Card>
+                )}
+
+                <Card title="Accesos" bodyClassName="p-2">
+                  {informeHref && (
+                    <ProQuickLink
+                      to={informeHref}
+                      icon={Download}
+                      tint="bg-[#fbe7ec] text-[#8e2440]"
+                      label="Informe / estudio organoléptico"
+                    />
+                  )}
+                  <ProQuickLink
+                    to={sectionPath('enlace')}
+                    icon={Smartphone}
+                    tint="bg-[#fff1dc] text-[#b0650d]"
+                    label="Enlace móvil y QR"
+                  />
+                  <ProQuickLink
+                    to={sectionPath('catadores')}
+                    icon={Users}
+                    tint="bg-[#f1eafa] text-[#6b3fa0]"
+                    label="Catadores"
+                  />
+                  <ProQuickLink
+                    to={sectionPath('vinos')}
+                    icon={Wine}
+                    tint="bg-brand-soft text-brand"
+                    label="Vinos"
+                  />
+                  <ProQuickLink
+                    to={sectionPath('clasificacion')}
+                    icon={Trophy}
+                    tint="bg-[#e6eef8] text-[#2f5d8c]"
+                    label="Clasificaciones"
+                  />
+                  <ProQuickLink
+                    to={sectionPath('ruleta')}
+                    icon={Dices}
+                    tint="bg-[#eef6ea] text-[#3d6b2f]"
+                    label="Ruleta"
+                  />
+                  <ProQuickLink
+                    to={sectionPath('comparativa')}
+                    icon={ChartColumn}
+                    tint="bg-[#f4f3ef] text-stone-700"
+                    label="Comparativa pro"
+                  />
+                  <ProQuickLink
+                    to={sectionPath('amateur')}
+                    icon={ClipboardList}
+                    tint="bg-[#f4f3ef] text-stone-700"
+                    label="Comparativa aficionados"
+                  />
+                </Card>
+
+                {(adminShare || isSuperAdmin) && (
+                  <Card title="Admin" bodyClassName="p-3 space-y-2">
+                    {adminShare ? (
+                      <button
+                        type="button"
+                        onClick={() => void copy(adminShare, 'admin')}
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-xs font-bold text-stone-700"
+                      >
+                        {copied === 'admin' ? (
+                          <Check className="size-3.5" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                        Copiar enlace admin
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy === 'admin-link'}
+                        onClick={() => void regenerateAdminLink()}
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2.5 text-xs font-bold text-stone-700 disabled:opacity-40"
+                      >
+                        <Link2 className="size-3.5" />
+                        Generar enlace admin
+                      </button>
+                    )}
+                  </Card>
+                )}
               </div>
-              <Link
-                to={sectionPath('vinos')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-extrabold text-white"
-              >
-                <Pencil className="size-4" />
-                Editar vinos
-              </Link>
-            </section>
+            </div>
           </>
         )}
 
@@ -1969,66 +2108,98 @@ function CheckItem({ done, label }: { done: boolean; label: string }) {
   )
 }
 
-function Stat({
+function ProKpi({
+  to,
+  icon: Icon,
+  tint,
   label,
   value,
   hint,
+  bar,
 }: {
+  to: string
+  icon: LucideIcon
+  tint: string
   label: string
-  value: string
+  value: number | string
   hint: string
+  bar?: number
 }) {
   return (
-    <div className="rounded-xl bg-stone-50 px-3 py-3">
-      <p className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400">{label}</p>
-      <p className="mt-1 text-2xl font-black tabular-nums text-stone-900">{value}</p>
-      <p className="text-[11px] text-stone-500">{hint}</p>
-    </div>
+    <Link
+      to={to}
+      className="group block rounded-2xl bg-white border border-stone-200/70 p-4 sm:p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_30px_-18px_rgb(26_67_46/0.25)] transition hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_16px_34px_-18px_rgb(26_67_46/0.35)] active:scale-[0.99]"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.12em] text-stone-500">
+          {label}
+        </p>
+        <span className={`grid size-8 sm:size-9 place-items-center rounded-xl ${tint}`}>
+          <Icon className="size-4 sm:size-[18px]" />
+        </span>
+      </div>
+      <p className="mt-2 text-3xl sm:text-4xl font-black tabular-nums tracking-tight text-stone-900">
+        {value}
+      </p>
+      {bar != null ? (
+        <div className="mt-2">
+          <div className="h-1.5 rounded-full bg-stone-100 overflow-hidden">
+            <div className="h-full rounded-full bg-brand" style={{ width: `${bar}%` }} />
+          </div>
+          <p className="mt-1.5 text-xs text-stone-500">{hint}</p>
+        </div>
+      ) : (
+        <p className="mt-1 text-xs text-stone-500">{hint}</p>
+      )}
+    </Link>
   )
 }
 
-function PeopleList({
-  title,
-  people,
-  empty,
-  tone,
-  view,
+function ProSegment({ n, of, className }: { n: number; of: number; className: string }) {
+  if (!of || n <= 0) return null
+  return <div className={className} style={{ width: `${(n / of) * 100}%` }} />
+}
+
+function ProLegend({
+  color,
+  label,
+  value,
 }: {
-  title: string
-  people: ProParticipantAdmin[]
-  empty: string
-  tone: 'done' | 'partial' | 'pending'
-  view: ProAdminView
+  color: string
+  label: string
+  value: number
 }) {
-  const toneClass =
-    tone === 'done'
-      ? 'text-brand'
-      : tone === 'partial'
-        ? 'text-[#b0650d]'
-        : 'text-stone-500'
   return (
-    <div>
-      <p className={`text-xs font-extrabold uppercase tracking-wider ${toneClass}`}>{title}</p>
-      {people.length === 0 ? (
-        <p className="mt-2 text-xs text-stone-400">{empty}</p>
-      ) : (
-        <ul className="mt-2 space-y-1.5">
-          {people.map((p) => {
-            const n = view.scores.filter(
-              (s) => s.participant_id === p.id && s.completed,
-            ).length
-            return (
-              <li key={p.id} className="text-sm font-semibold text-stone-700">
-                {p.display_name}
-                <span className="ml-1 text-xs font-bold text-stone-400 tabular-nums">
-                  {n}/{view.wines.length}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </div>
+    <li className="flex items-center gap-2 px-1 py-1">
+      <span className={`size-2.5 rounded-full ${color}`} />
+      <span className="flex-1 text-stone-600">{label}</span>
+      <span className="font-bold tabular-nums text-stone-900">{value}</span>
+    </li>
+  )
+}
+
+function ProQuickLink({
+  to,
+  icon: Icon,
+  tint,
+  label,
+}: {
+  to: string
+  icon: LucideIcon
+  tint: string
+  label: string
+}) {
+  return (
+    <Link
+      to={to}
+      className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-[#faf9f6] transition-colors"
+    >
+      <span className={`grid size-9 place-items-center rounded-xl ${tint}`}>
+        <Icon className="size-4" />
+      </span>
+      <span className="flex-1 text-sm font-bold text-stone-800">{label}</span>
+      <ChevronRight className="size-4 text-stone-300" />
+    </Link>
   )
 }
 
