@@ -108,6 +108,7 @@ export interface ProTastingListItem {
   tasting_id: string
   name: string
   status: 'open' | 'closed'
+  tasting_kind?: TastingKind
   created_at: string
   closed_at: string | null
   wine_count: number
@@ -353,6 +354,35 @@ export const proApi = {
       'pro_delete_tasting_by_pin',
       { p_pin: auth.pin, p_tasting_id: auth.tastingId },
     )
+  },
+
+  updateTasting(
+    auth: ProAdminAuth,
+    data: { name: string; tastingKind?: TastingKind | null },
+  ) {
+    if (auth.kind === 'token') {
+      return rpc<{
+        tasting_id: string
+        name: string
+        tasting_kind: TastingKind
+        status: string
+      }>('pro_admin_update_tasting', {
+        p_admin_token: auth.adminToken,
+        p_name: data.name,
+        p_tasting_kind: data.tastingKind ?? null,
+      })
+    }
+    return rpc<{
+      tasting_id: string
+      name: string
+      tasting_kind: TastingKind
+      status: string
+    }>('pro_admin_update_tasting_by_pin', {
+      p_pin: auth.pin,
+      p_tasting_id: auth.tastingId,
+      p_name: data.name,
+      p_tasting_kind: data.tastingKind ?? null,
+    })
   },
 
   addParticipant(auth: ProAdminAuth, displayName: string) {
