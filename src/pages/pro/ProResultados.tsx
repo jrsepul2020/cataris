@@ -9,7 +9,10 @@ import {
   type AmateurTagId,
 } from '../../data/amateurCriteria'
 import {
+  formatTastingDate,
   proApi,
+  tastingKindFlags,
+  tastingKindLabel,
   wineLabel,
   type ProAdminView,
   type ProParticipantAdmin,
@@ -88,8 +91,13 @@ export function ProResultados() {
       .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0))
   }, [view, amateurParts])
 
+  const kindFlags = useMemo(
+    () => tastingKindFlags(view?.tasting_kind),
+    [view?.tasting_kind],
+  )
+
   const tagCloud = useMemo(() => {
-    if (!view) return []
+    if (!view || !kindFlags.showAmateur) return []
     const counts = new Map<string, number>()
     for (const s of view.scores) {
       if (!s.completed) continue
@@ -105,7 +113,7 @@ export function ProResultados() {
         icon: AMATEUR_TAGS.find((t) => t.id === id)?.icon ?? '',
       }))
       .sort((a, b) => b.count - a.count)
-  }, [view])
+  }, [view, kindFlags.showAmateur])
 
   if (loading) {
     return (
@@ -152,18 +160,21 @@ export function ProResultados() {
             </p>
             <h1 className="mt-2 text-2xl sm:text-3xl font-black">{view.name}</h1>
             <p className="mt-2 text-sm text-brand-muted">
+              {tastingKindLabel(view.tasting_kind)}
+              {view.tasting_date ? ` · ${formatTastingDate(view.tasting_date)}` : ''}
+              {' · '}
               {view.status === 'closed' ? 'Cata cerrada' : 'Cata en curso'}
-              {view.closed_at && ` · ${new Date(view.closed_at).toLocaleString('es-ES')}`}
+              {view.closed_at && ` · ${new Date(view.closed_at).toLocaleDateString('es-ES')}`}
             </p>
           </div>
         </div>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 -mt-8 pb-16 space-y-5">
-        {proRanking.length > 0 && (
+        {kindFlags.showPro && proRanking.length > 0 && (
           <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-              Clasificación profesionales
+              {kindFlags.isMixed ? 'Clasificación profesionales' : 'Clasificación'}
             </h2>
             <p className="text-xs text-stone-400 mt-1 mb-3">Máximo 100 puntos</p>
             <ol className="space-y-2">
@@ -185,10 +196,10 @@ export function ProResultados() {
           </section>
         )}
 
-        {amateurRanking.length > 0 && (
+        {kindFlags.showAmateur && amateurRanking.length > 0 && (
           <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
-              Clasificación aficionados
+              {kindFlags.isMixed ? 'Clasificación aficionados' : 'Clasificación'}
             </h2>
             <p className="text-xs text-stone-400 mt-1 mb-3">Máximo 35 puntos</p>
             <ol className="space-y-2">
@@ -210,7 +221,7 @@ export function ProResultados() {
           </section>
         )}
 
-        {tagCloud.length > 0 && (
+        {kindFlags.showAmateur && tagCloud.length > 0 && (
           <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm p-5">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500 mb-3">
               Etiquetas más mencionadas
@@ -235,14 +246,26 @@ export function ProResultados() {
               Puntuaciones y notas
             </h2>
           </div>
-          {view.scores.filter((s) => s.completed).length === 0 ? (
+          {view.scores.filter((s) => {
+            if (!s.completed) return false
+            const p = view.participants.find((x) => x.id === s.participant_id)
+            if (p?.taster_mode === 'pro') return kindFlags.showPro
+            if (p?.taster_mode === 'amateur') return kindFlags.showAmateur
+            return kindFlags.isMixed
+          }).length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-stone-500">
               Aún no hay puntuaciones publicadas.
             </p>
           ) : (
             <ul className="divide-y divide-stone-100">
               {view.scores
-                .filter((s) => s.completed)
+                .filter((s) => {
+                  if (!s.completed) return false
+                  const p = view.participants.find((x) => x.id === s.participant_id)
+                  if (p?.taster_mode === 'pro') return kindFlags.showPro
+                  if (p?.taster_mode === 'amateur') return kindFlags.showAmateur
+                  return kindFlags.isMixed
+                })
                 .map((s) => {
                   const p = view.participants.find((x) => x.id === s.participant_id)
                   const w = view.wines.find((x) => x.sample_id === s.sample_id)
@@ -252,15 +275,17 @@ export function ProResultados() {
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="font-bold text-stone-900">
                           {p?.display_name} · {w ? wineLabel(w) : 'Vino'}
-                          <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wide text-stone-400">
-                            {modeLabel(p?.taster_mode ?? null)}
-                          </span>
+                          {kindFlags.isMixed && (
+                            <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wide text-stone-400">
+                              {modeLabel(p?.taster_mode ?? null)}
+                            </span>
+                          )}
                         </p>
                         <p className="text-xl font-black tabular-nums text-[#b33a2e]">
                           {s.total}
                         </p>
                       </div>
-                      {tags.length > 0 && (
+                      {kindFlags.showAmateur && tags.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {tags.map((id) => {
                             const def = AMATEUR_TAGS.find((t) => t.id === id)

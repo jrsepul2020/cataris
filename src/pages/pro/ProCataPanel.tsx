@@ -314,7 +314,7 @@ export function ProCataPanel() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[#8e2440] hover:bg-[#fff5f7]"
               >
                 <Radar className="size-4.5" />
-                Ver gráficos organolépticos
+                {isAmateur ? 'Ver mi perfil de cata' : 'Ver gráficos organolépticos'}
               </Link>
               <Link
                 to={`/cata/${token}/informe`}

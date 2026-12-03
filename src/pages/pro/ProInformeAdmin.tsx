@@ -16,12 +16,12 @@ import {
   formatTastingDate,
   gestionPath,
   proApi,
+  tastingKindFlags,
   tastingKindLabel,
   wineLabel,
   type ProAdminAuth,
   type ProAdminView,
   type ProParticipantAdmin,
-  type TastingKind,
 } from '../../lib/proTasting'
 import { isSupabaseConfigured } from '../../lib/supabase'
 import type { ScoreMap } from '../../types'
@@ -84,14 +84,6 @@ function avgCriteriaMap(
     out[k] = Math.round((sums[k] / counts[k]) * 10) / 10
   }
   return Object.keys(out).length > 0 ? out : null
-}
-
-function kindFlags(kind: TastingKind | null | undefined) {
-  const k = kind ?? 'mixed'
-  return {
-    showPro: k === 'mixed' || k === 'pro',
-    showAmateur: k === 'mixed' || k === 'party',
-  }
 }
 
 export function ProInformeAdmin() {
@@ -184,7 +176,7 @@ export function ProInformeAdmin() {
   }
 
   const active = view.participants.filter((p) => !p.revoked)
-  const { showPro, showAmateur } = kindFlags(view.tasting_kind)
+  const { showPro, showAmateur, isMixed } = tastingKindFlags(view.tasting_kind)
 
   return (
     <div className="min-h-dvh bg-white text-stone-900">
@@ -318,61 +310,79 @@ export function ProInformeAdmin() {
         {(showPro || showAmateur) && (
           <section className={`grid gap-6 ${showPro && showAmateur ? 'sm:grid-cols-2' : ''}`}>
             {showPro && (
-              <RankBlock title="Clasificación profesionales" max={100} rows={proRank} />
+              <RankBlock
+                title={isMixed ? 'Clasificación profesionales' : 'Clasificación'}
+                max={100}
+                rows={proRank}
+              />
             )}
             {showAmateur && (
-              <RankBlock title="Clasificación aficionados" max={35} rows={amateurRank} />
+              <RankBlock
+                title={isMixed ? 'Clasificación aficionados' : 'Clasificación'}
+                max={35}
+                rows={amateurRank}
+              />
             )}
           </section>
         )}
 
-        <section className="space-y-5">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-400">
-            Estudio organoléptico (medias)
-          </h2>
-          {view.wines.map((w) => {
-            const proAvg = showPro ? avgCriteriaMap(view, w.sample_id, proParts) : null
-            const amAvg = showAmateur
-              ? avgCriteriaMap(view, w.sample_id, amateurParts)
-              : null
-            if (!proAvg && !amAvg) {
+        {(showPro || showAmateur) && (
+          <section className="space-y-5">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-400">
+              {showPro
+                ? 'Estudio organoléptico (medias)'
+                : 'Perfiles de cata (medias)'}
+            </h2>
+            {view.wines.map((w) => {
+              const proAvg = showPro
+                ? avgCriteriaMap(view, w.sample_id, proParts)
+                : null
+              const amAvg = showAmateur
+                ? avgCriteriaMap(view, w.sample_id, amateurParts)
+                : null
+              if (!proAvg && !amAvg) {
+                return (
+                  <div key={w.sample_id} className="rounded-xl border border-stone-100 p-4">
+                    <p className="font-black">{wineLabel(w)}</p>
+                    <p className="mt-1 text-sm text-stone-400">Sin fichas completadas aún.</p>
+                  </div>
+                )
+              }
               return (
-                <div key={w.sample_id} className="rounded-xl border border-stone-100 p-4">
-                  <p className="font-black">{wineLabel(w)}</p>
-                  <p className="mt-1 text-sm text-stone-400">Sin fichas completadas aún.</p>
+                <div
+                  key={w.sample_id}
+                  className="rounded-xl border border-stone-100 p-4 space-y-4 break-inside-avoid"
+                >
+                  <p className="font-black text-lg">{wineLabel(w)}</p>
+                  <div
+                    className={`grid gap-6 ${proAvg && amAvg ? 'sm:grid-cols-2' : ''}`}
+                  >
+                    {proAvg && (
+                      <div>
+                        {isMixed && (
+                          <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 mb-2">
+                            Perfil profesional (media)
+                          </p>
+                        )}
+                        <SensoryRadar scores={proAvg as ScoreMap} />
+                      </div>
+                    )}
+                    {amAvg && (
+                      <div>
+                        {isMixed && (
+                          <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 mb-2">
+                            Perfil aficionado (media)
+                          </p>
+                        )}
+                        <AmateurRadar scores={amAvg as AmateurScoreMap} />
+                      </div>
+                    )}
+                  </div>
                 </div>
               )
-            }
-            return (
-              <div
-                key={w.sample_id}
-                className="rounded-xl border border-stone-100 p-4 space-y-4 break-inside-avoid"
-              >
-                <p className="font-black text-lg">{wineLabel(w)}</p>
-                <div
-                  className={`grid gap-6 ${proAvg && amAvg ? 'sm:grid-cols-2' : ''}`}
-                >
-                  {proAvg && (
-                    <div>
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 mb-2">
-                        Perfil profesional (media)
-                      </p>
-                      <SensoryRadar scores={proAvg as ScoreMap} />
-                    </div>
-                  )}
-                  {amAvg && (
-                    <div>
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 mb-2">
-                        Perfil aficionado (media)
-                      </p>
-                      <AmateurRadar scores={amAvg as AmateurScoreMap} />
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </section>
+            })}
+          </section>
+        )}
 
         <section>
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-400 mb-3">
@@ -387,13 +397,15 @@ export function ProInformeAdmin() {
                 <li key={p.id} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
                   <span className="font-bold min-w-0">
                     {p.display_name}
-                    <span className="ml-2 text-[10px] uppercase tracking-wide text-stone-400">
-                      {p.taster_mode === 'amateur'
-                        ? 'Aficionado'
-                        : p.taster_mode === 'pro'
-                          ? 'Profesional'
-                          : 'Sin modo'}
-                    </span>
+                    {isMixed && (
+                      <span className="ml-2 text-[10px] uppercase tracking-wide text-stone-400">
+                        {p.taster_mode === 'amateur'
+                          ? 'Aficionado'
+                          : p.taster_mode === 'pro'
+                            ? 'Profesional'
+                            : 'Sin modo'}
+                      </span>
+                    )}
                     {p.email && (
                       <span className="mt-0.5 block text-xs font-semibold text-stone-500 truncate">
                         {p.email}

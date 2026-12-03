@@ -96,7 +96,7 @@ export function ProGraficos() {
           <BrandMark className="size-12 shadow-md ring-2 ring-white/20" />
           <div className="min-w-0">
             <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-brand-accent">
-              Perfil organoléptico
+              {isAmateur ? 'Perfil de cata' : 'Perfil organoléptico'}
             </p>
             <h1 className="mt-1 text-xl sm:text-2xl font-black truncate">{session.tasting_name}</h1>
             <p className="mt-1 text-sm text-brand-muted">
@@ -113,7 +113,9 @@ export function ProGraficos() {
             <Radar className="mx-auto size-10 text-stone-300" />
             <p className="mt-3 font-bold text-stone-800">Aún no hay fichas completadas</p>
             <p className="mt-1 text-sm text-stone-500">
-              Cuando puntúes los vinos, aquí verás su gráfico organoléptico.
+              {isAmateur
+                ? 'Cuando puntúes los vinos, aquí verás tu perfil de cata.'
+                : 'Cuando puntúes los vinos, aquí verás su gráfico organoléptico.'}
             </p>
             <Link
               to={`/cata/${token}`}

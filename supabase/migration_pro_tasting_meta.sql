@@ -555,3 +555,6 @@ revoke all on function public.pro_admin_open(text) from public;
 revoke all on function public.pro_admin_open_by_pin(text, uuid) from public;
 grant execute on function public.pro_admin_open(text) to anon, authenticated;
 grant execute on function public.pro_admin_open_by_pin(text, uuid) to anon, authenticated;
+
+-- Recargar caché de PostgREST para que la app vea las nuevas firmas RPC
+notify pgrst, 'reload schema';

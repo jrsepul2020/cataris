@@ -55,6 +55,16 @@ export interface ProParticipantAdmin {
   revoked_at: string | null
 }
 
+export interface ProFeedbackItem {
+  id: string
+  participant_id: string
+  display_name: string
+  easy_use: string
+  improve: string
+  missing: string
+  created_at: string
+}
+
 export interface ProAdminView {
   tasting_id: string
   name: string
@@ -70,6 +80,8 @@ export interface ProAdminView {
   wines: ProWine[]
   participants: ProParticipantAdmin[]
   scores: Array<ProScore & { participant_id: string }>
+  /** Encuestas de experiencia enviadas por catadores */
+  feedback?: ProFeedbackItem[]
 }
 
 export interface ProCreateResult {
@@ -685,6 +697,17 @@ export function tastingKindLabel(kind: TastingKind | null | undefined): string {
   return 'Mixta'
 }
 
+/** Qué superficies mostrar según el tipo de cata privada. */
+export function tastingKindFlags(kind: TastingKind | null | undefined) {
+  const k = kind ?? 'mixed'
+  return {
+    kind: k as TastingKind,
+    showPro: k === 'mixed' || k === 'pro',
+    showAmateur: k === 'mixed' || k === 'party',
+    isMixed: k === 'mixed',
+  }
+}
+
 /** Fecha ISO YYYY-MM-DD del día local actual. */
 export function todayIsoDate(): string {
   const d = new Date()
@@ -718,6 +741,7 @@ export type ProAdminSection =
   | 'clasificacion'
   | 'ruleta'
   | 'enlace'
+  | 'encuesta'
 
 /** Máximo de vinos por cata privada */
 export const PRO_MAX_WINES = 5

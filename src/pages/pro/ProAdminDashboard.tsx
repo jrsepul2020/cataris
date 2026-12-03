@@ -29,6 +29,7 @@ import {
   Download,
   Maximize2,
   ExternalLink,
+  MessageSquareHeart,
   Pencil,
   Smartphone,
   Trash2,
@@ -68,6 +69,7 @@ import {
   PRO_MAX_WINES,
   proApi,
   resultsLink,
+  tastingKindFlags,
   tastingKindLabel,
   todayIsoDate,
   wineLabel,
@@ -119,6 +121,12 @@ const SECTIONS: Array<{
     title: 'Puntuaciones y notas',
     desc: 'Detalle y enlace de resultados',
     Icon: ClipboardList,
+  },
+  {
+    id: 'encuesta',
+    title: 'Encuestas de feedback',
+    desc: 'Opiniones de los catadores',
+    Icon: MessageSquareHeart,
   },
   {
     id: 'clasificacion',
@@ -308,6 +316,17 @@ export function ProAdminDashboard() {
     void load()
   }, [load, auth, tastingId, navigate])
 
+  useEffect(() => {
+    if (!view || !section) return
+    const flags = tastingKindFlags(view.tasting_kind)
+    if (
+      (section === 'comparativa' && !flags.showPro) ||
+      (section === 'amateur' && !flags.showAmateur)
+    ) {
+      navigate(basePath, { replace: true })
+    }
+  }, [view, section, basePath, navigate])
+
   // Realtime: al cambiar scores/participantes/cata → refresco silencioso
   useEffect(() => {
     if (!auth || !view?.tasting_id || !supabase) {
@@ -415,6 +434,10 @@ export function ProAdminDashboard() {
         .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0)),
     [amateurMatrix],
   )
+  const kindFlags = useMemo(
+    () => tastingKindFlags(view?.tasting_kind),
+    [view?.tasting_kind],
+  )
 
   const homeStats = useMemo(() => {
     if (!view) {
@@ -439,7 +462,14 @@ export function ProAdminDashboard() {
         medalTotal: 0,
       }
     }
-    const completed = view.scores.filter((s) => s.completed)
+    const flags = tastingKindFlags(view.tasting_kind)
+    const completed = view.scores.filter((s) => {
+      if (!s.completed) return false
+      const p = view.participants.find((x) => x.id === s.participant_id)
+      if (p?.taster_mode === 'pro') return flags.showPro
+      if (p?.taster_mode === 'amateur') return flags.showAmateur
+      return flags.isMixed
+    })
     const avg =
       completed.length > 0
         ? Math.round(
@@ -452,13 +482,15 @@ export function ProAdminDashboard() {
         : null
     const medals = { gran_oro: 0, oro: 0, plata: 0, sin_medalla: 0 }
     let medalTotal = 0
-    for (const s of completed) {
-      const p = view.participants.find((x) => x.id === s.participant_id)
-      if (p?.taster_mode !== 'pro') continue
-      const m = (s.medal as Medal | null) ?? 'sin_medalla'
-      if (m === 'gran_oro' || m === 'oro' || m === 'plata' || m === 'sin_medalla') {
-        medals[m] += 1
-        medalTotal += 1
+    if (flags.showPro) {
+      for (const s of completed) {
+        const p = view.participants.find((x) => x.id === s.participant_id)
+        if (p?.taster_mode !== 'pro') continue
+        const m = (s.medal as Medal | null) ?? 'sin_medalla'
+        if (m === 'gran_oro' || m === 'oro' || m === 'plata' || m === 'sin_medalla') {
+          medals[m] += 1
+          medalTotal += 1
+        }
       }
     }
     const recent = [...completed]
@@ -939,22 +971,34 @@ export function ProAdminDashboard() {
 
   function summaryText() {
     if (!view) return ''
-    return [
+    const lines = [
       `CATARIS — ${view.name}`,
+      `Tipo: ${tastingKindLabel(view.tasting_kind)}`,
       `Estado: ${view.status === 'closed' ? 'Cerrada' : 'Abierta'}`,
       '',
-      '— Profesionales (sobre 100) —',
-      ...proRanking.map(
-        (r, i) => `${i + 1}. ${wineLabel(r.wine)} — ${r.avg?.toLocaleString('es-ES')} pts`,
-      ),
-      ...(proRanking.length === 0 ? ['(sin medias aún)'] : []),
-      '',
-      '— Aficionados (sobre 35) —',
-      ...amateurRanking.map(
-        (r, i) => `${i + 1}. ${wineLabel(r.wine)} — ${r.avg?.toLocaleString('es-ES')} pts`,
-      ),
-      ...(amateurRanking.length === 0 ? ['(sin medias aún)'] : []),
-    ].join('\n')
+    ]
+    if (kindFlags.showPro) {
+      lines.push(
+        '— Profesionales (sobre 100) —',
+        ...proRanking.map(
+          (r, i) =>
+            `${i + 1}. ${wineLabel(r.wine)} — ${r.avg?.toLocaleString('es-ES')} pts`,
+        ),
+        ...(proRanking.length === 0 ? ['(sin medias aún)'] : []),
+        '',
+      )
+    }
+    if (kindFlags.showAmateur) {
+      lines.push(
+        '— Aficionados (sobre 35) —',
+        ...amateurRanking.map(
+          (r, i) =>
+            `${i + 1}. ${wineLabel(r.wine)} — ${r.avg?.toLocaleString('es-ES')} pts`,
+        ),
+        ...(amateurRanking.length === 0 ? ['(sin medias aún)'] : []),
+      )
+    }
+    return lines.join('\n')
   }
 
   if (loading) {
@@ -1337,7 +1381,9 @@ export function ProAdminDashboard() {
                               <p className="font-bold text-stone-900 truncate">{r.wine}</p>
                               <p className="text-xs text-stone-500 truncate">
                                 {r.taster}
-                                {r.mode ? ` · ${modeLabel(r.mode)}` : ''}
+                                {kindFlags.isMixed && r.mode
+                                  ? ` · ${modeLabel(r.mode)}`
+                                  : ''}
                               </p>
                             </div>
                             <span className="text-xl font-black tabular-nums text-[#b33a2e]">
@@ -1397,18 +1443,27 @@ export function ProAdminDashboard() {
                                   </div>
                                 </div>
                                 <div className="text-right shrink-0">
-                                  {proAvg?.avg != null && (
+                                  {kindFlags.showPro && proAvg?.avg != null && (
                                     <p className="text-sm font-black tabular-nums text-[#b33a2e]">
                                       {proAvg.avg}
-                                      <span className="text-[10px] font-bold text-stone-400">
-                                        {' '}
-                                        pro
-                                      </span>
+                                      {kindFlags.isMixed && (
+                                        <span className="text-[10px] font-bold text-stone-400">
+                                          {' '}
+                                          pro
+                                        </span>
+                                      )}
                                     </p>
                                   )}
-                                  {amAvg?.avg != null && (
-                                    <p className="text-xs font-bold tabular-nums text-stone-500">
-                                      {amAvg.avg} party
+                                  {kindFlags.showAmateur && amAvg?.avg != null && (
+                                    <p
+                                      className={`tabular-nums ${
+                                        kindFlags.showPro
+                                          ? 'text-xs font-bold text-stone-500'
+                                          : 'text-sm font-black text-[#b33a2e]'
+                                      }`}
+                                    >
+                                      {amAvg.avg}
+                                      {kindFlags.isMixed ? ' party' : ''}
                                     </p>
                                   )}
                                 </div>
@@ -1465,7 +1520,7 @@ export function ProAdminDashboard() {
                   </div>
                 </Card>
 
-                {homeStats.medalTotal > 0 && (
+                {kindFlags.showPro && homeStats.medalTotal > 0 && (
                   <Card title="Medallas (pro)" bodyClassName="p-4 sm:p-5 space-y-3">
                     {(['gran_oro', 'oro', 'plata', 'sin_medalla'] as const).map((m) => {
                       const n = homeStats.medals[m]
@@ -1498,7 +1553,11 @@ export function ProAdminDashboard() {
                       to={informeHref}
                       icon={Download}
                       tint="bg-[#fbe7ec] text-[#8e2440]"
-                      label="Informe / estudio organoléptico"
+                      label={
+                        kindFlags.showPro
+                          ? 'Informe / estudio organoléptico'
+                          : 'Informe de la cata'
+                      }
                     />
                   )}
                   <ProQuickLink
@@ -1526,23 +1585,37 @@ export function ProAdminDashboard() {
                     label="Clasificaciones"
                   />
                   <ProQuickLink
+                    to={sectionPath('encuesta')}
+                    icon={MessageSquareHeart}
+                    tint="bg-[#fbe7ec] text-[#8e2440]"
+                    label={`Encuestas${
+                      (view.feedback?.length ?? 0) > 0
+                        ? ` (${view.feedback!.length})`
+                        : ''
+                    }`}
+                  />
+                  <ProQuickLink
                     to={sectionPath('ruleta')}
                     icon={Dices}
                     tint="bg-[#eef6ea] text-[#3d6b2f]"
                     label="Ruleta / Sorteo vinos"
                   />
-                  <ProQuickLink
-                    to={sectionPath('comparativa')}
-                    icon={ChartColumn}
-                    tint="bg-[#f4f3ef] text-stone-700"
-                    label="Comparativa pro"
-                  />
-                  <ProQuickLink
-                    to={sectionPath('amateur')}
-                    icon={ClipboardList}
-                    tint="bg-[#f4f3ef] text-stone-700"
-                    label="Comparativa aficionados"
-                  />
+                  {kindFlags.showPro && (
+                    <ProQuickLink
+                      to={sectionPath('comparativa')}
+                      icon={ChartColumn}
+                      tint="bg-[#f4f3ef] text-stone-700"
+                      label="Comparativa pro"
+                    />
+                  )}
+                  {kindFlags.showAmateur && (
+                    <ProQuickLink
+                      to={sectionPath('amateur')}
+                      icon={ClipboardList}
+                      tint="bg-[#f4f3ef] text-stone-700"
+                      label="Comparativa aficionados"
+                    />
+                  )}
                 </Card>
 
                 {(adminShare || isSuperAdmin) && (
@@ -1758,9 +1831,11 @@ export function ProAdminDashboard() {
                       <div>
                         <p className="font-bold text-stone-900">
                           {p.display_name}
-                          <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-stone-600">
-                            {modeLabel(p.taster_mode)}
-                          </span>
+                          {kindFlags.isMixed && (
+                            <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-stone-600">
+                              {modeLabel(p.taster_mode)}
+                            </span>
+                          )}
                           {p.marketing_opt_in && (
                             <span className="ml-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-brand">
                               Opt-in
@@ -1820,7 +1895,7 @@ export function ProAdminDashboard() {
           </section>
         )}
 
-        {section === 'comparativa' && (
+        {section === 'comparativa' && kindFlags.showPro && (
           <CompareSection
             title="Comparativa profesionales"
             subtitle="Escala OIV · máximo 100"
@@ -1830,7 +1905,7 @@ export function ProAdminDashboard() {
           />
         )}
 
-        {section === 'amateur' && (
+        {section === 'amateur' && kindFlags.showAmateur && (
           <CompareSection
             title="Comparativa aficionados"
             subtitle="Cata guiada · máximo 35"
@@ -1909,14 +1984,26 @@ export function ProAdminDashboard() {
                 </div>
               )}
             </div>
-            {view.scores.filter((s) => s.completed).length === 0 ? (
+            {view.scores.filter((s) => {
+              if (!s.completed) return false
+              const p = view.participants.find((x) => x.id === s.participant_id)
+              if (p?.taster_mode === 'pro') return kindFlags.showPro
+              if (p?.taster_mode === 'amateur') return kindFlags.showAmateur
+              return kindFlags.isMixed
+            }).length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-stone-500">
                 Aún no hay puntuaciones completadas.
               </p>
             ) : (
               <ul className="divide-y divide-stone-100">
                 {view.scores
-                  .filter((s) => s.completed)
+                  .filter((s) => {
+                    if (!s.completed) return false
+                    const p = view.participants.find((x) => x.id === s.participant_id)
+                    if (p?.taster_mode === 'pro') return kindFlags.showPro
+                    if (p?.taster_mode === 'amateur') return kindFlags.showAmateur
+                    return kindFlags.isMixed
+                  })
                   .map((s) => {
                     const p = view.participants.find((x) => x.id === s.participant_id)
                     const w = view.wines.find((x) => x.sample_id === s.sample_id)
@@ -1926,9 +2013,11 @@ export function ProAdminDashboard() {
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <p className="font-bold text-stone-900">
                             {p?.display_name} · {w ? wineLabel(w) : 'Vino'}
-                            <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wide text-stone-400">
-                              {modeLabel(p?.taster_mode ?? null)}
-                            </span>
+                            {kindFlags.isMixed && (
+                              <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wide text-stone-400">
+                                {modeLabel(p?.taster_mode ?? null)}
+                              </span>
+                            )}
                           </p>
                           <p className="text-xl font-black tabular-nums text-[#b33a2e]">
                             {s.total}
@@ -1937,7 +2026,7 @@ export function ProAdminDashboard() {
                             </span>
                           </p>
                         </div>
-                        {tags.length > 0 && (
+                        {kindFlags.showAmateur && tags.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {tags.map((id) => {
                               const def = AMATEUR_TAGS.find((t) => t.id === id)
@@ -1965,18 +2054,115 @@ export function ProAdminDashboard() {
           </section>
         )}
 
+        {section === 'encuesta' && (
+          <section className="rounded-2xl bg-white border border-stone-200/70 shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-100">
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-stone-500">
+                Encuestas de feedback
+              </h2>
+              <p className="mt-1 text-xs text-stone-500">
+                Respuestas de «Ayúdanos a mejorar» enviadas por los catadores.
+              </p>
+            </div>
+            {(view.feedback?.length ?? 0) === 0 ? (
+              <p className="px-5 py-10 text-center text-sm text-stone-500">
+                Todavía no hay encuestas enviadas.
+              </p>
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {(view.feedback ?? []).map((f) => (
+                  <li key={f.id} className="px-5 py-5 space-y-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="font-black text-stone-900">{f.display_name}</p>
+                      <p className="text-xs font-semibold text-stone-400 tabular-nums">
+                        {new Date(f.created_at).toLocaleString('es-ES')}
+                      </p>
+                    </div>
+                    {f.easy_use.trim() ? (
+                      <div>
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                          ¿Te resultó fácil utilizar la aplicación?
+                        </p>
+                        <p className="mt-1 text-sm text-stone-700 whitespace-pre-wrap">
+                          {f.easy_use.trim()}
+                        </p>
+                      </div>
+                    ) : null}
+                    {f.improve.trim() ? (
+                      <div>
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                          ¿Qué cambiarías o mejorarías?
+                        </p>
+                        <p className="mt-1 text-sm text-stone-700 whitespace-pre-wrap">
+                          {f.improve.trim()}
+                        </p>
+                      </div>
+                    ) : null}
+                    {f.missing.trim() ? (
+                      <div>
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400">
+                          ¿Qué echas en falta?
+                        </p>
+                        <p className="mt-1 text-sm text-stone-700 whitespace-pre-wrap">
+                          {f.missing.trim()}
+                        </p>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
         {section === 'clasificacion' && (
-          <div className="grid gap-5 md:grid-cols-2">
-            {proRanking.length > 0 ? (
-              <RankingCard title="Clasificación profesionales" ranking={proRanking} max={100} />
-            ) : (
-              <EmptyCard title="Clasificación profesionales" text="Sin medias aún." />
-            )}
-            {amateurRanking.length > 0 ? (
-              <RankingCard title="Clasificación aficionados" ranking={amateurRanking} max={35} />
-            ) : (
-              <EmptyCard title="Clasificación aficionados" text="Sin medias aún." />
-            )}
+          <div
+            className={`grid gap-5 ${
+              kindFlags.showPro && kindFlags.showAmateur ? 'md:grid-cols-2' : ''
+            }`}
+          >
+            {kindFlags.showPro &&
+              (proRanking.length > 0 ? (
+                <RankingCard
+                  title={
+                    kindFlags.isMixed
+                      ? 'Clasificación profesionales'
+                      : 'Clasificación'
+                  }
+                  ranking={proRanking}
+                  max={100}
+                />
+              ) : (
+                <EmptyCard
+                  title={
+                    kindFlags.isMixed
+                      ? 'Clasificación profesionales'
+                      : 'Clasificación'
+                  }
+                  text="Sin medias aún."
+                />
+              ))}
+            {kindFlags.showAmateur &&
+              (amateurRanking.length > 0 ? (
+                <RankingCard
+                  title={
+                    kindFlags.isMixed
+                      ? 'Clasificación aficionados'
+                      : 'Clasificación'
+                  }
+                  ranking={amateurRanking}
+                  max={35}
+                />
+              ) : (
+                <EmptyCard
+                  title={
+                    kindFlags.isMixed
+                      ? 'Clasificación aficionados'
+                      : 'Clasificación'
+                  }
+                  text="Sin medias aún."
+                />
+              ))}
           </div>
         )}
 
